@@ -72,7 +72,7 @@ export default function SourcesScreen() {
                     >
                         <View style={styles.cardTop}>
                             <Text style={styles.cardTitle}>{item.source.title}</Text>
-                            <Ionicons name="chevron-forward" size={22} color={colors.sub} />
+                            <Ionicons name="chevron-back" size={22} color={colors.sub} />
                         </View>
                         <Text style={styles.cardCount}>{item.total} کلمه</Text>
                         <View style={styles.cardBar}>

@@ -76,7 +76,7 @@ export default function useCollapsingHeader(tabCount) {
             shadowOpacity: clamp([Math.max(0, tabsD - 24), tabsD], [0, 1]),
             indicatorX: tabIndex.interpolate({
                 inputRange: range,
-                outputRange: range.map((i) => width - (i + 1) * tabW), // تب اول سمت راست
+                outputRange: range.map((i) => (-i) * tabW), // width - (i + 1) * tabW تب اول سمت راست
             }),
         };
     }, [height, width, insets, tabCount, scrollY, tabIndex, onScroll, animateToTab]);

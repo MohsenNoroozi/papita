@@ -69,7 +69,7 @@ const styles = StyleSheet.create({
         elevation: 2,
     },
     pill: {
-        flexDirection: 'row-reverse', // آیتم اول سمت راست
+        flexDirection: 'row',
         height: FLOATING_BAR_HEIGHT,
         padding: PAD,
         gap: 2,

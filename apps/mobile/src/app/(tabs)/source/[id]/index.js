@@ -18,8 +18,7 @@ import WordRow from '@/components/WordRow';
 
 const TABS = [
     { key: 'words', label: 'واژه‌ها' },
-    { key: 'videos', label: 'ویدئوها' },
-    { key: 'sounds', label: 'صداها' },
+    { key: 'videos', label: 'مدیا' },
 ];
 const NO_ITEMS = [];
 const keyExtractor = (r) => String(r.id);

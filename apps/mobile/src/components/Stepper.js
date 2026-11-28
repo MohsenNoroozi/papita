@@ -74,7 +74,7 @@ const CIRCLE = 30;
 const styles = StyleSheet.create({
     flex: { flex: 1 },
     header: {
-        flexDirection: 'row-reverse',
+        flexDirection: 'row',
         backgroundColor: colors.card,
         borderBottomLeftRadius: 18,
         borderBottomRightRadius: 18,
