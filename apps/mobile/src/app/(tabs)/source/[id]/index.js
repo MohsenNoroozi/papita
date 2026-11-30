@@ -14,13 +14,14 @@ import ScreenHeader from '@/components/ScreenHeader';
 import SelectionBar from '@/components/SelectionBar';
 import FloatingBar, { useFloatingBarSpace } from '@/components/FloatingBar';
 import DeckSizeMenu from '@/components/DeckSizeMenu';
+import useSourceMedia from '@/hooks/useSourceMedia';
+import MediaRow from '@/components/media/MediaRow';
 import WordRow from '@/components/WordRow';
 
 const TABS = [
     { key: 'words', label: 'واژه‌ها' },
     { key: 'videos', label: 'مدیا' },
 ];
-const NO_ITEMS = [];
 const keyExtractor = (r) => String(r.id);
 
 export default function SourceScreen() {
@@ -41,6 +42,15 @@ export default function SourceScreen() {
     const { items, byId, dueCount, learnableCount } = useSourceWords(words, progress, level);
 
     const { clear: clearSelection, toggle, selectAll } = sel;
+
+    const media = useSourceMedia(sourceId, tab === 1);
+    const onOpenMedia = useCallback((mid) => router.push(`/(session)/media?id=${mid}`), [router]);
+    const renderMediaItem = useCallback(
+        ({ item }) => (
+            <MediaRow id={item.id} type={item.type} title={item.title} description={item.description} onPress={onOpenMedia} />
+        ),
+        [onOpenMedia]
+    );
 
     // با ترک صفحه، منو بسته و انتخاب‌ها پاک شود
     useFocusEffect(
@@ -135,10 +145,10 @@ export default function SourceScreen() {
         <View style={styles.screen}>
             <Animated.FlatList
                 style={styles.flex}
-                data={isWordsTab ? items : NO_ITEMS}
-                extraData={selected}
+                data={isWordsTab ? items : media.items}
+                extraData={isWordsTab ? selected : media.items}
                 keyExtractor={keyExtractor}
-                renderItem={renderItem}
+                renderItem={isWordsTab ? renderItem : renderMediaItem}
                 initialNumToRender={12}
                 maxToRenderPerBatch={8}
                 windowSize={7}
@@ -150,8 +160,14 @@ export default function SourceScreen() {
                     { paddingTop: header.listTop, minHeight: header.listMinHeight },
                 ]}
                 ListEmptyComponent={
-                    <Text style={styles.empty}>
-                        {isWordsTab ? 'کلمه‌ای برای این منبع پیدا نشد' : 'به‌زودی'}
+                    <Text style={styles.empty} onPress={!isWordsTab && media.status === 'error' ? media.reload : undefined}>
+                        {isWordsTab
+                            ? 'کلمه‌ای برای این منبع پیدا نشد'
+                            : media.status === 'error'
+                                ? 'مدیا بارگذاری نشد. برای تلاش دوباره لمس کن'
+                                : media.status === 'ok'
+                                    ? 'برای این منبع هنوز مدیایی ثبت نشده'
+                                    : 'در حال بارگذاری...'}
                     </Text>
                 }
             />

@@ -2,7 +2,7 @@ export const colors = {
     bg: '#F4F5F9',
     card: '#FFFFFF',
     text: '#111827',
-    sub: '#6B7280',
+    sub: '#9b9baf',
     border: '#E5E7EB',
     primary: '#2563EB',
     primarySoft: '#DBEAFE',
