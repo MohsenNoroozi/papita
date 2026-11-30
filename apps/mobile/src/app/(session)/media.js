@@ -63,12 +63,12 @@ export default function MediaScreen() {
     }, []);
 
     const scrollTo = useCallback((index) => {
-        listRef.current?.scrollToIndex({ index, viewPosition: 0.3, animated: true });
+        listRef.current?.scrollToIndex({ index, viewPosition: 0.5, animated: true });
     }, []);
 
     useEffect(() => {
         if (!mediaAutoScroll || autoPaused || status !== 'ok') return;
-        if (visible.current.has(activeIndex)) return; // از قبل در دید است
+        // هر phrase فعال را به مرکز لیست نزدیک می‌کنیم، حتی اگر از قبل قابل مشاهده باشد.
         scrollTo(activeIndex);
     }, [activeIndex, mediaAutoScroll, autoPaused, status, scrollTo]);
 
