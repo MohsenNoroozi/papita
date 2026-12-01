@@ -8,7 +8,9 @@ const DEFAULTS = {
     deckSize: DECK_SIZE,
     level: DEFAULT_LEVEL,    // ۱ تا ۶ (A1 تا C2)
     hideEasySources: false,  // مخفی کردن منابعی که همه کلماتشان زیر سطح کاربر است
-    mediaPhraseMode: false, // false = پیوسته، true = عبارت‌به‌عبارت mediaShowEn: true, mediaShowFa: true,
+    mediaPhraseMode: false, // false = پیوسته، true = عبارت‌ به‌عبارت
+    mediaShowEn: true,
+    mediaShowFa: true,
     mediaAutoScroll: true,
     mediaRepeatDelay: null,
 };

@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Text from '@/components/AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '@/theme';
@@ -19,40 +19,25 @@ const PhraseItem = React.memo(function PhraseItem({ index, en, fa, active, showE
         lastPressAt.current = now;
         onPress(index);
     }, [onPress, onDoublePress, index]);
-    const [revealing, setRevealing] = useState(false);
-    const revealProgress = useRef(new Animated.Value(0)).current;
-    const canReveal = (!showEn || (!showFa && !!fa));
-
-    const reveal = useCallback(() => {
-        setRevealing(true);
-        Animated.timing(revealProgress, { toValue: 1, duration: 170, useNativeDriver: false }).start();
-    }, [revealProgress]);
-    const conceal = useCallback(() => {
-        Animated.timing(revealProgress, { toValue: 0, duration: 120, useNativeDriver: false }).start(({ finished }) => {
-            if (finished) setRevealing(false);
-        });
-    }, [revealProgress]);
-
-    const revealStyle = {
-        opacity: revealProgress,
-        maxHeight: revealProgress.interpolate({ inputRange: [0, 1], outputRange: [0, 60] }),
-        transform: [{ scaleY: revealProgress.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] }) }],
-    };
-    const enRevealed = showEn || revealing;
-    const faRevealed = showFa || revealing;
+    const [temporarilyRevealed, setTemporarilyRevealed] = useState(false);
+    const canReveal = !showEn || (!showFa && !!fa);
+    const enRevealed = showEn || temporarilyRevealed;
+    const faRevealed = showFa || temporarilyRevealed;
+    const toggleReveal = useCallback(() => {
+        setTemporarilyRevealed((value) => !value);
+    }, []);
 
     return (
         <View style={styles.row}>
             {canReveal && (
                 <Pressable
-                    onPressIn={reveal}
-                    onPressOut={conceal}
+                    onPress={toggleReveal}
                     accessibilityRole="button"
-                    accessibilityLabel="نمایش موقت متن‌های مخفی"
+                    accessibilityLabel={temporarilyRevealed ? 'مخفی کردن متن' : 'نمایش متن مخفی'}
                     style={({ pressed }) => [styles.revealButton, pressed && styles.revealButtonPressed]}
                     hitSlop={4}
                 >
-                    <Ionicons name="eye" size={20} color={colors.sub} />
+                    <Ionicons name={temporarilyRevealed ? 'eye-off' : 'eye'} size={20} color={colors.sub} />
                 </Pressable>
             )}
             <Pressable
@@ -61,9 +46,7 @@ const PhraseItem = React.memo(function PhraseItem({ index, en, fa, active, showE
                 style={[styles.box, active && styles.active]}
             >
                 <Text style={[styles.en, !enRevealed && styles.blur]}>{en}</Text>
-                {faRevealed && !!fa ? (
-                    showFa ? <Text style={styles.fa}>{fa}</Text> : <Animated.View style={[styles.revealedFa, revealStyle]}><Text style={styles.fa}>{fa}</Text></Animated.View>
-                ) : null}
+                {faRevealed && !!fa ? <Text style={styles.fa}>{fa}</Text> : null}
             </Pressable>
         </View>
     );
