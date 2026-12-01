@@ -33,6 +33,22 @@
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/IRANYekanBlack.ttf",
+            "./assets/fonts/IRANYekanBold.ttf",
+            "./assets/fonts/IRANYekanExtraBlack.ttf",
+            "./assets/fonts/IRANYekanExtraBold.ttf",
+            "./assets/fonts/IRANYekanLight.ttf",
+            "./assets/fonts/IRANYekanMedium.ttf",
+            "./assets/fonts/IRANYekanRegular.ttf",
+            "./assets/fonts/IRANYekanThin.ttf",
+            "./assets/fonts/Questrial-Regular.ttf",
+          ]
+        }
+      ],
       "expo-router",
       [
         "expo-splash-screen",
