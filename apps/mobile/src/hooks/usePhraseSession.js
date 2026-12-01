@@ -178,10 +178,29 @@ export default function usePhraseSession({ type, url, phrases, mode, repeatDelay
     const playAt = useCallback(
         (i) => {
             if (i < 0 || i >= phrasesRef.current.length) return;
+            if (i === activeRef.current) return;
             begin({ index: i, play: intentRef.current });
         },
         [begin]
     );
+    const togglePlayAt = useCallback((i) => {
+        if (i < 0 || i >= phrasesRef.current.length) return;
+        // روی phrase فعال فقط پخش/توقف را عوض کن؛ موقعیت فعلی حفظ شود.
+        if (i === activeRef.current) {
+            togglePlay();
+            return;
+        }
+
+        const shouldPlay = !intentRef.current;
+        setIntent(shouldPlay);
+        if (!shouldPlay) {
+            tokenRef.current++;
+            runningRef.current = false;
+            setRepeatPause(false);
+            ctrlRef.current.pause();
+        }
+        begin({ index: i, play: shouldPlay });
+    }, [begin, setIntent, togglePlay]);
     const next = useCallback(() => playAt(activeRef.current + 1), [playAt]);
     const prev = useCallback(() => playAt(activeRef.current - 1), [playAt]);
 
@@ -236,6 +255,7 @@ export default function usePhraseSession({ type, url, phrases, mode, repeatDelay
         playing,
         togglePlay,
         playAt,
+        togglePlayAt,
         next,
         prev,
     };

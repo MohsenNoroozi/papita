@@ -4,8 +4,20 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors } from '@/theme';
 
 // فقط با تغییر propهای خودش دوباره رندر می‌شود
-const PhraseItem = React.memo(function PhraseItem({ index, en, fa, active, showEn, showFa, onPress }) {
-    const press = useCallback(() => onPress(index), [onPress, index]);
+const DOUBLE_PRESS_MS = 300;
+
+const PhraseItem = React.memo(function PhraseItem({ index, en, fa, active, showEn, showFa, onPress, onDoublePress }) {
+    const lastPressAt = useRef(0);
+    const press = useCallback(() => {
+        const now = Date.now();
+        if (now - lastPressAt.current <= DOUBLE_PRESS_MS) {
+            lastPressAt.current = 0;
+            onDoublePress(index);
+            return;
+        }
+        lastPressAt.current = now;
+        onPress(index);
+    }, [onPress, onDoublePress, index]);
     const [revealing, setRevealing] = useState(false);
     const revealProgress = useRef(new Animated.Value(0)).current;
     const canReveal = (!showEn || (!showFa && !!fa));

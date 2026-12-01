@@ -45,7 +45,7 @@ export default function MediaScreen() {
         mode: mediaPhraseMode ? 'phrase' : 'continuous',
         repeatDelay: mediaRepeatDelay,
     });
-    const { activeIndex, playAt } = session;
+    const { activeIndex, playAt, togglePlayAt } = session;
 
     const [settingsOpen, setSettingsOpen] = useState(false);
     const [popupTop, setPopupTop] = useState(0);
@@ -91,6 +91,10 @@ export default function MediaScreen() {
     // ---------- دستورها (هرکدام اسکرول خودکار را هم برمی‌گرداند) ----------
     const onPhrase = useCallback((i) => { resumeAuto(); playAt(i); }, [resumeAuto, playAt]);
     const onTogglePlay = () => { resumeAuto(); session.togglePlay(); };
+    const onDoublePhrase = useCallback((i) => {
+        resumeAuto();
+        togglePlayAt(i);
+    }, [resumeAuto, togglePlayAt]);
     const onNext = () => { resumeAuto(); session.next(); };
     const onPrev = () => { resumeAuto(); session.prev(); };
     const onToggleMode = () => updateSettings({ mediaPhraseMode: !mediaPhraseMode });
@@ -154,9 +158,10 @@ export default function MediaScreen() {
                 showEn={mediaShowEn}
                 showFa={mediaShowFa}
                 onPress={onPhrase}
+                onDoublePress={onDoublePhrase}
             />
         ),
-        [activeIndex, mediaShowEn, mediaShowFa, onPhrase]
+        [activeIndex, mediaShowEn, mediaShowFa, onPhrase, onDoublePhrase]
     );
 
     // ---------- حالت‌های بارگذاری / خطا ----------
