@@ -1,5 +1,6 @@
 import React from 'react';
-import {Animated, Pressable, StyleSheet, Text, View} from 'react-native';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import Text from '@/components/AppText';
 import {LinearGradient} from 'expo-linear-gradient';
 import {Ionicons} from '@expo/vector-icons';
 import {colors} from '@/theme';

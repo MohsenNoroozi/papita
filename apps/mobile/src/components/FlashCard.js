@@ -1,5 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {Animated, Easing, PanResponder, Text, View, Pressable, Modal, StyleSheet, Dimensions} from 'react-native';
+import { Animated, Easing, PanResponder, View, Pressable, Modal, StyleSheet, Dimensions } from 'react-native';
+import Text from '@/components/AppText';
 import {Ionicons} from '@expo/vector-icons';
 import SpeakButton from './SpeakButton';
 import BoxStars from './BoxStars';

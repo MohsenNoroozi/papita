@@ -1,5 +1,7 @@
 import React from 'react';
-import {View, Text, ActivityIndicator, StyleSheet, I18nManager} from 'react-native';
+import {useFonts} from 'expo-font';
+import { View, ActivityIndicator, StyleSheet, I18nManager } from 'react-native';
+import Text from '@/components/AppText';
 import {Stack} from 'expo-router';
 import {AuthProvider, useAuth} from '@/context/AuthContext';
 import {SettingsProvider} from '@/context/SettingsContext';
@@ -76,6 +78,12 @@ function Root() {
 }
 
 export default function RootLayout() {
+    const [fontsLoaded] = useFonts({
+        Questrial: require('../../assets/fonts/Questrial-Regular.ttf'),
+    });
+
+    if (!fontsLoaded) return null;
+
     return (
         <AuthProvider>
             <Root/>

@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-    ActivityIndicator, Alert, Animated, FlatList, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions,
-} from 'react-native';
+import { ActivityIndicator, Alert, Animated, FlatList, PanResponder, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import Text from '@/components/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';

@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { View, Text, Pressable, FlatList, RefreshControl, Switch, StyleSheet } from 'react-native';
+import { View, Pressable, FlatList, RefreshControl, Switch, StyleSheet } from 'react-native';
+import Text from '@/components/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';

@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, Text, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
+import Text from '@/components/AppText';
 import { colors } from '@/theme';
 
 export default function Button({ title, onPress, variant = 'primary', disabled, icon, style }) {

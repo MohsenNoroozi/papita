@@ -1,16 +1,6 @@
 import React, {useCallback, useMemo} from 'react';
-import {
-    View,
-    Text,
-    StyleSheet,
-    ScrollView,
-    RefreshControl,
-    ActivityIndicator,
-    Pressable,
-    Image,
-    StatusBar,
-    Dimensions,
-} from 'react-native';
+import { View, StyleSheet, ScrollView, RefreshControl, ActivityIndicator, Pressable, Image, StatusBar, Dimensions } from 'react-native';
+import Text from '@/components/AppText';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useFocusEffect, useRouter} from 'expo-router';
 import {Ionicons} from '@expo/vector-icons';

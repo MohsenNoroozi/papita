@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, Text, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
+import Text from '@/components/AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '@/theme';
 

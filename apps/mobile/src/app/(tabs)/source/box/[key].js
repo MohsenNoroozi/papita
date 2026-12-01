@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo } from 'react';
-import { View, Text, FlatList, RefreshControl, BackHandler, StyleSheet } from 'react-native';
+import { View, FlatList, RefreshControl, BackHandler, StyleSheet } from 'react-native';
+import Text from '@/components/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 

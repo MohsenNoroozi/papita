@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-
+import { ScrollView, StyleSheet, View } from 'react-native';
+import Text from '@/components/AppText';
 import { useSettings } from '@/context/SettingsContext';
 import { speak, speakSequence } from '@/speech';
 import { colors } from '@/theme';

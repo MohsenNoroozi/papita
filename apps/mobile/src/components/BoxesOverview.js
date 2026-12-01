@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, View, Text, Pressable, StyleSheet } from 'react-native';
+import { Animated, View, Pressable, StyleSheet } from 'react-native';
+import Text from '@/components/AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { BOX_NEW, BOX_MASTERED } from '@/leitner';
 import { colors } from '@/theme';

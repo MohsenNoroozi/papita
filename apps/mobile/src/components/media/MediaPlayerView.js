@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, PanResponder, Pressable, StyleSheet, View } from 'react-native';
+import Text from '@/components/AppText';
 import { Image } from 'expo-image';
 import { VideoView } from 'expo-video';
 import { Ionicons } from '@expo/vector-icons';

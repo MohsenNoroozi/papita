@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import Text from '@/components/AppText';
 import { useSettings } from '@/context/SettingsContext';
 import { shuffle } from '@/leitner';
 import { speak, stopSpeaking } from '@/speech';
