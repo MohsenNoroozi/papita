@@ -100,7 +100,7 @@ export default function usePhraseSession({ type, url, phrases, mode, repeatDelay
         const i = activeRef.current;
         if (PHRASE_LOOP && intentRef.current) {
             const phrase = phrasesRef.current[i];
-            const delay = settingsRef.current.repeatDelay ?? Math.max(0, phrase.endMs - phrase.startMs + 300);
+            const delay = settingsRef.current.repeatDelay ?? Math.max(0, phrase.endMs - phrase.startMs + 500);
             begin({ index: i, delay });
         } else {
             tokenRef.current++;

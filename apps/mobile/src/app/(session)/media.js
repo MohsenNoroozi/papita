@@ -19,10 +19,10 @@ import PhraseItem from '@/components/media/PhraseItem';
 
 const keyExtractor = (p) => String(p.id);
 const NO_PHRASES = []; // ثابت: تا قبل از بارگذاری، هر رندر آرایه جدید نسازد
-const PULL_TRIGGER = 200; // جابه‌جایی آیکون (px) که دانلود را شروع می‌کند
-const PULL_RESISTANCE = 0.1; // آیکون ۰٫۲۵ مسافت انگشت را جلو می‌رود؛ یعنی باید ۲۰۰px بکشی (برای کمتر/بیشتر، عدد را بزرگ/کوچک کن)
+const PULL_TRIGGER = 50; // جابه‌جایی آیکون (px) که دانلود را شروع می‌کند
+const PULL_RESISTANCE = 0.25; // آیکون ۰٫۲۵ مسافت انگشت را جلو می‌رود؛ یعنی باید ۲۰۰px بکشی (برای کمتر/بیشتر، عدد را بزرگ/کوچک کن)
 const INDICATOR_HIDDEN_Y = -56; // جای آیکون بیرون از بالای صفحه
-const INDICATOR_SHOWN_Y = 1000; // جای آیکون وقتی کامل پایین آمده
+const INDICATOR_SHOWN_Y = 20; // جای آیکون وقتی کامل پایین آمده
 const VIEWABILITY = { itemVisiblePercentThreshold: 80 };
 
 // مسیر: /(session)/media?id=<media id>
