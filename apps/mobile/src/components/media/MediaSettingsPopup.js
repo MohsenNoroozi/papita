@@ -15,25 +15,35 @@ function SwitchRow({ label, value, onChange }) {
 }
 
 function DelayRow({ label, value, step, min, max, onChange }) {
+    const automatic = value == null;
     const set = (v) => onChange(Math.min(max, Math.max(min, v)));
+    const decrement = () => {
+        if (automatic) return;
+        if (value <= min) {
+            onChange(null);
+            return;
+        }
+        set(value - step);
+    };
+    const increment = () => automatic ? set(min) : set(value + step);
     return (
         <View style={styles.row}>
             <Text style={styles.label}>{label}</Text>
             <View style={styles.stepper}>
                 <Pressable
                     hitSlop={8}
-                    disabled={value <= min}
-                    onPress={() => set(value - step)}
-                    style={[styles.stepBtn, value <= min && styles.off]}
+                    disabled={automatic}
+                    onPress={decrement}
+                    style={[styles.stepBtn, automatic && styles.off]}
                 >
                     <Ionicons name="remove" size={18} color={colors.primary} />
                 </Pressable>
-                <Text style={styles.value}>{fmt(value)}</Text>
+                <Text style={styles.value}>{automatic ? 'خودکار' : fmt(value)}</Text>
                 <Pressable
                     hitSlop={8}
-                    disabled={value >= max}
-                    onPress={() => set(value + step)}
-                    style={[styles.stepBtn, value >= max && styles.off]}
+                    disabled={!automatic && value >= max}
+                    onPress={increment}
+                    style={[styles.stepBtn, !automatic && value >= max && styles.off]}
                 >
                     <Ionicons name="add" size={18} color={colors.primary} />
                 </Pressable>

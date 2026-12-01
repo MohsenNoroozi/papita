@@ -10,7 +10,7 @@ const DEFAULTS = {
     hideEasySources: false,  // مخفی کردن منابعی که همه کلماتشان زیر سطح کاربر است
     mediaPhraseMode: false, // false = پیوسته، true = عبارت‌به‌عبارت mediaShowEn: true, mediaShowFa: true,
     mediaAutoScroll: true,
-    mediaRepeatDelay: 1000,
+    mediaRepeatDelay: null,
 };
 
 const Ctx = createContext(null);

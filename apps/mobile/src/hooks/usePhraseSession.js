@@ -95,7 +95,9 @@ export default function usePhraseSession({ type, url, phrases, mode, repeatDelay
         ctrlRef.current.pause();
         const i = activeRef.current;
         if (PHRASE_LOOP && intentRef.current) {
-            begin({ index: i, delay: settingsRef.current.repeatDelay });
+            const phrase = phrasesRef.current[i];
+            const delay = settingsRef.current.repeatDelay ?? Math.max(0, phrase.endMs - phrase.startMs + 300);
+            begin({ index: i, delay });
         } else {
             tokenRef.current++;
             setIntent(false);
