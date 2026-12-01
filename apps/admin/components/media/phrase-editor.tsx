@@ -15,6 +15,8 @@ import {Input} from "@/components/ui/input"
 import {cn} from "@/lib/utils"
 import type {MediaType} from "@/lib/media"
 import {createPhrase, deletePhrase, updatePhrase, type PhraseInput} from "@/app/(admin)/media/[id]/sentences/actions"
+import {ImportPhrasesDialog} from "@/components/media/import-phrases-dialog"
+import type {ImportedPhrase} from "@/lib/import-phrases"
 
 type Sentence = { en: string; fa: string }
 type Phrase = { id: number; startMs: number; endMs: number; sentences: Sentence[] }
@@ -375,6 +377,11 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
         }
     }
 
+    // عبارت‌های ایمپورت‌شده را بدون ری‌مانت شدن پلیر به لیست اضافه می‌کند
+    const handleImported = useCallback((added: ImportedPhrase[]) => {
+        setPhrases((current) => [...current, ...added].sort((x, y) => x.startMs - y.startMs || x.id - y.id))
+    }, [])
+
     const activeDraft = selectedId ? draft : null
 
     return (
@@ -579,70 +586,73 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
                     </div>
                 </CardContent>
             </Card>
-            <Card className="order-1 flex min-w-0 flex-col self-start overflow-hidden py-0 shadow-none">
-                <CardContent className="flex flex-col gap-4 p-4">
+            <div className="order-1 flex min-w-0 flex-col gap-4 self-start">
+                <Card className="flex min-w-0 flex-col overflow-hidden py-0 shadow-none">
+                    <CardContent className="flex flex-col gap-4 p-4">
                     <span className="ms-auto font-mono text-xs tabular-nums">
                         {formatTime(currentMs)}
                         <span className="text-muted-foreground">/</span>
                         {formatTime(durationMs)}
                     </span>
-                    <div className="overflow-hidden rounded-xl bg-black">
-                        {mediaUrl ? mediaType === "video" ? (
-                            <VideoPlayer>
-                                <VideoSkin style={{width: "100%", aspectRatio: "16 / 9"}}>
-                                    <Video
-                                        ref={mediaRef as React.RefObject<HTMLVideoElement>}
-                                        src={mediaUrl}
-                                        playsInline
-                                        preload="metadata"
-                                        onError={() => setSaveError("پخش فایل مدیا ممکن نیست")}/>
-                                </VideoSkin>
-                            </VideoPlayer>
-                        ) : (
-                            <AudioPlayer>
-                                <AudioSkin style={{width: "100%"}}>
-                                    <Audio
-                                        ref={mediaRef as React.RefObject<HTMLAudioElement>}
-                                        src={mediaUrl}
-                                        preload="metadata"
-                                        onError={() => setSaveError("پخش فایل مدیا ممکن نیست")}/>
-                                </AudioSkin>
-                            </AudioPlayer>
-                        ) : (
-                            <div className="flex h-40 items-center justify-center text-sm text-white/70">فایلی برای پخش
-                                ثبت نشده است</div>
-                        )}
-                    </div>
-                    <div className="flex min-w-0 items-center gap-3 justify-center">
-                        <Button type="button" variant={loopSelected ? "secondary" : "outline"} size="icon"
-                                className={cn("shrink-0", loopSelected && "inset-shadow-sm ring-1 ring-primary/20")}
-                                onClick={toggleLoopMode} aria-pressed={loopSelected}
-                                aria-label={loopSelected ? "تکرار عبارت انتخاب‌شده فعال" : "پخش پیوسته فعال"}
-                                title={loopSelected ? "فقط عبارت انتخاب‌شده" : "پخش پیوسته"}><HugeiconsIcon
-                            icon={RepeatIcon} size={18}/></Button>
-                        {mediaType === "video" && <>
-                            <Button
-                                type="button" variant="outline" size="icon-sm"
-                                onClick={() => stepVideoFrame(1)}
-                                disabled={!mediaUrl} aria-label="یک فریم به جلو" title="یک فریم به جلو"
-                            >
-                                <HugeiconsIcon icon={ArrowRight04Icon} size={17}/>
-                            </Button>
-                            <Button
-                                type="button" variant="outline" size="icon-sm"
-                                onClick={() => stepVideoFrame(-1)}
-                                disabled={!mediaUrl} aria-label="یک فریم به عقب" title="یک فریم به عقب"
-                            >
-                                <HugeiconsIcon icon={ArrowLeft04Icon} size={17}/>
-                            </Button>
-                        </>
-                        }
-                    </div>
+                        <div className="overflow-hidden rounded-xl bg-black">
+                            {mediaUrl ? mediaType === "video" ? (
+                                <VideoPlayer>
+                                    <VideoSkin style={{width: "100%", aspectRatio: "16 / 9"}}>
+                                        <Video
+                                            ref={mediaRef as React.RefObject<HTMLVideoElement>}
+                                            src={mediaUrl}
+                                            playsInline
+                                            preload="metadata"
+                                            onError={() => setSaveError("پخش فایل مدیا ممکن نیست")}/>
+                                    </VideoSkin>
+                                </VideoPlayer>
+                            ) : (
+                                <AudioPlayer>
+                                    <AudioSkin style={{width: "100%"}}>
+                                        <Audio
+                                            ref={mediaRef as React.RefObject<HTMLAudioElement>}
+                                            src={mediaUrl}
+                                            preload="metadata"
+                                            onError={() => setSaveError("پخش فایل مدیا ممکن نیست")}/>
+                                    </AudioSkin>
+                                </AudioPlayer>
+                            ) : (
+                                <div className="flex h-40 items-center justify-center text-sm text-white/70">فایلی برای پخش
+                                    ثبت نشده است</div>
+                            )}
+                        </div>
+                        <div className="flex min-w-0 items-center gap-3 justify-center">
+                            <Button type="button" variant={loopSelected ? "secondary" : "outline"} size="icon"
+                                    className={cn("shrink-0", loopSelected && "inset-shadow-sm ring-1 ring-primary/20")}
+                                    onClick={toggleLoopMode} aria-pressed={loopSelected}
+                                    aria-label={loopSelected ? "تکرار عبارت انتخاب‌شده فعال" : "پخش پیوسته فعال"}
+                                    title={loopSelected ? "فقط عبارت انتخاب‌شده" : "پخش پیوسته"}><HugeiconsIcon
+                                icon={RepeatIcon} size={18}/></Button>
+                            {mediaType === "video" && <>
+                                <Button
+                                    type="button" variant="outline" size="icon-sm"
+                                    onClick={() => stepVideoFrame(1)}
+                                    disabled={!mediaUrl} aria-label="یک فریم به جلو" title="یک فریم به جلو"
+                                >
+                                    <HugeiconsIcon icon={ArrowRight04Icon} size={17}/>
+                                </Button>
+                                <Button
+                                    type="button" variant="outline" size="icon-sm"
+                                    onClick={() => stepVideoFrame(-1)}
+                                    disabled={!mediaUrl} aria-label="یک فریم به عقب" title="یک فریم به عقب"
+                                >
+                                    <HugeiconsIcon icon={ArrowLeft04Icon} size={17}/>
+                                </Button>
+                            </>
+                            }
+                        </div>
 
-                    {saveError && <p role="status" className="text-sm text-destructive">{saveError}</p>}
-                    <span className="sr-only" role="status">{saving ? "در حال ذخیره" : "ذخیره‌شده"}</span>
-                </CardContent>
-            </Card>
+                        {saveError && <p role="status" className="text-sm text-destructive">{saveError}</p>}
+                        <span className="sr-only" role="status">{saving ? "در حال ذخیره" : "ذخیره‌شده"}</span>
+                    </CardContent>
+                </Card>
+                <ImportPhrasesDialog mediaId={mediaId} onImported={handleImported}/>
+            </div>
         </div>
     )
 }
