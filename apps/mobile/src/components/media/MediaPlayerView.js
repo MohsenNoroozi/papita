@@ -1,5 +1,5 @@
-import React, { useCallback, useMemo, useState } from 'react';
-import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { VideoView } from 'expo-video';
 import { Ionicons } from '@expo/vector-icons';
@@ -43,8 +43,31 @@ function Timeline({ positionMs, durationMs, onSeek }) {
     );
 }
 
-export default function MediaPlayerView({ isVideo, player, thumb, height, positionMs, durationMs, onSeek, onTogglePlay }) {
+export default function MediaPlayerView({ isVideo, player, thumb, height, positionMs, durationMs, playing, repeatPause, onSeek, onTogglePlay }) {
+    const [opacity] = useState(() => new Animated.Value(0.35));
+    const showPauseIndicator = playing && repeatPause;
+    useEffect(() => {
+        if (!showPauseIndicator) {
+            opacity.stopAnimation();
+            opacity.setValue(0);
+            return;
+        }
+        opacity.stopAnimation();
+        opacity.setValue(0);
+        const blink = Animated.loop(Animated.sequence([
+            Animated.timing(opacity, { toValue: 0.8, duration: 900, useNativeDriver: true }),
+            Animated.timing(opacity, { toValue: 0.12, duration: 900, useNativeDriver: true }),
+        ]));
+        blink.start();
+        return () => blink.stop();
+    }, [showPauseIndicator, opacity]);
+
     const timeline = <Timeline positionMs={positionMs} durationMs={durationMs} onSeek={onSeek} />;
+    const pauseIndicator = showPauseIndicator && (
+        <Animated.View pointerEvents="none" style={[styles.pauseIndicator, { opacity }]}>
+            <Ionicons name="pause-circle" size={14} color="#fff" />
+        </Animated.View>
+    );
     if (isVideo) {
         return (
             <View style={[styles.videoWrap, { height }]}>
@@ -55,6 +78,7 @@ export default function MediaPlayerView({ isVideo, player, thumb, height, positi
                     allowsPictureInPicture={false}
                     style={StyleSheet.absoluteFill}
                 />
+                {pauseIndicator}
                 <Pressable
                     style={styles.videoTapTarget}
                     onPress={onTogglePlay}
@@ -81,6 +105,7 @@ export default function MediaPlayerView({ isVideo, player, thumb, height, positi
                     <Ionicons name="musical-notes" size={size * 0.4} color={colors.primary} />
                 )}
             </Pressable>
+            {pauseIndicator}
             {timeline}
         </View>
     );
@@ -91,6 +116,7 @@ const styles = StyleSheet.create({
     videoTapTarget: { ...StyleSheet.absoluteFillObject, bottom: 42 },
     audio: { width: '100%', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
     timeline: { position: 'absolute', left: 18, right: 18, bottom: 10, height: 28, flexDirection: 'row', alignItems: 'center', gap: 8, writingDirection: 'ltr' },
+    pauseIndicator: { position: 'absolute', right: 18, bottom: 40, zIndex: 2 },
     time: { color: '#fff', fontSize: 11, fontVariant: ['tabular-nums'] },
     trackWrap: { flex: 1, height: 28, justifyContent: 'center', direction: 'ltr' },
     track: { height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.42)' },

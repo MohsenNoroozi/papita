@@ -198,6 +198,8 @@ export default function MediaScreen() {
                     height={playerH}
                     positionMs={session.positionMs}
                     durationMs={session.durationMs}
+                    playing={session.playing}
+                    repeatPause={session.repeatPause}
                     onSeek={session.seekTo}
                     onTogglePlay={onTogglePlay}
                 />
@@ -318,7 +320,7 @@ const styles = StyleSheet.create({
         backgroundColor: 'transparent',
         paddingBottom: 0,
     },
-    list: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 72 },
+    list: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 64 },
     sep: { height: 8 },
     backBtn: {
         position: 'absolute',

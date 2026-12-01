@@ -35,6 +35,7 @@ export default function usePhraseSession({ type, url, phrases, mode, repeatDelay
 
     const [activeIndex, setActiveIndex] = useState(0);
     const [playing, setPlaying] = useState(false); // وضعیت دکمه play (نیت کاربر)
+    const [repeatPause, setRepeatPause] = useState(false);
 
     // مقدارهای لازم برای callbackهای پایدار
     const ctrlRef = useRef(ctrl);
@@ -67,6 +68,7 @@ export default function usePhraseSession({ type, url, phrases, mode, repeatDelay
             const token = ++tokenRef.current;
             const c = ctrlRef.current;
             runningRef.current = false;
+            setRepeatPause(false);
             endedRef.current = false;
             c.pause();
 
@@ -79,9 +81,11 @@ export default function usePhraseSession({ type, url, phrases, mode, repeatDelay
             }
             if (!play) return;
             if (delay > 0) {
+                setRepeatPause(true);
                 await sleep(delay);
                 if (token !== tokenRef.current) return;
             }
+            setRepeatPause(false);
             armedRef.current = false;
             runningRef.current = true;
             c.play();
@@ -149,6 +153,7 @@ export default function usePhraseSession({ type, url, phrases, mode, repeatDelay
         if (intentRef.current) {
             tokenRef.current++;
             runningRef.current = false;
+            setRepeatPause(false);
             ctrlRef.current.pause();
             setIntent(false);
             return;
@@ -226,6 +231,7 @@ export default function usePhraseSession({ type, url, phrases, mode, repeatDelay
         durationMs: ctrl.durationMs,
         seekTo: ctrl.seekTo,
         videoPlayer: ctrl.videoPlayer,
+        repeatPause,
         activeIndex,
         playing,
         togglePlay,
