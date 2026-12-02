@@ -51,9 +51,13 @@ export default async function MediaLayout({ children, params }: Props & { childr
                 <Breadcrumb className="mt-1">
                     <BreadcrumbList>
                         <BreadcrumbItem>
-                            <BreadcrumbLink render={<Link href="/dashboard" />}>خانه</BreadcrumbLink>
+                            <BreadcrumbLink render={<Link href="/sources" />}>لیست منابع</BreadcrumbLink>
                         </BreadcrumbItem>
-                        <BreadcrumbSeparator className="rtl:rotate-180" />
+                        <BreadcrumbSeparator />
+                        <BreadcrumbItem>
+                            <BreadcrumbLink render={<Link href={`/sources/${media.sourceId}`} />}>{media.sourceTitle?.trim() || `منبع ${new Intl.NumberFormat("fa-IR").format(media.sourceId)}`}</BreadcrumbLink>
+                        </BreadcrumbItem>
+                        <BreadcrumbSeparator />
                         <BreadcrumbItem>
                             <BreadcrumbPage>{label}</BreadcrumbPage>
                         </BreadcrumbItem>

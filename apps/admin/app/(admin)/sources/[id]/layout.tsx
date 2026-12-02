@@ -50,11 +50,11 @@ export default async function SourceLayout({
                         <BreadcrumbItem>
                             <BreadcrumbLink render={<Link href="/dashboard" />}>خانه</BreadcrumbLink>
                         </BreadcrumbItem>
-                        <BreadcrumbSeparator className="rtl:rotate-180" />
+                        <BreadcrumbSeparator />
                         <BreadcrumbItem>
                             <BreadcrumbLink render={<Link href="/sources" />}>لیست منابع</BreadcrumbLink>
                         </BreadcrumbItem>
-                        <BreadcrumbSeparator className="rtl:rotate-180" />
+                        <BreadcrumbSeparator />
                         <BreadcrumbItem>
                             <BreadcrumbPage>{breadcrumbLabel}</BreadcrumbPage>
                         </BreadcrumbItem>

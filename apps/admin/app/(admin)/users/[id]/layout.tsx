@@ -44,11 +44,11 @@ export default async function UserLayout({
                         <BreadcrumbItem>
                             <BreadcrumbLink render={<Link href="/dashboard" />}>خانه</BreadcrumbLink>
                         </BreadcrumbItem>
-                        <BreadcrumbSeparator className="rtl:rotate-180" />
+                        <BreadcrumbSeparator />
                         <BreadcrumbItem>
                             <BreadcrumbLink render={<Link href="/users" />}>لیست کاربران</BreadcrumbLink>
                         </BreadcrumbItem>
-                        <BreadcrumbSeparator className="rtl:rotate-180" />
+                        <BreadcrumbSeparator />
                         <BreadcrumbItem>
                             <BreadcrumbPage>{user.fullname}</BreadcrumbPage>
                         </BreadcrumbItem>
