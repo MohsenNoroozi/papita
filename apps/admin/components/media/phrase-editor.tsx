@@ -2,9 +2,9 @@
 
 import {useCallback, useEffect, useMemo, useRef, useState} from "react"
 import {HugeiconsIcon} from "@hugeicons/react"
-import {Add01Icon, Delete02Icon, RepeatIcon, ArrowLeft04Icon, ArrowRight04Icon} from "@hugeicons/core-free-icons"
+import {Add01Icon, Delete02Icon, RepeatIcon, ArrowLeft04Icon, ArrowRight04Icon, ArrowRightFromLineIcon, ArrowLeftFromLineIcon} from "@hugeicons/core-free-icons"
 import {useTimescape} from "timescape/react"
-import {Audio, AudioPlayer} from "@videojs/react/audio"
+import {Audio, AudioPlayer, AudioSkin} from "@videojs/react/audio"
 import {Video, VideoPlayer, VideoSkin} from "@videojs/react/video"
 import "@videojs/react/audio/skin.css"
 import "@videojs/react/video/skin.css"
@@ -31,6 +31,7 @@ const formatTime = (ms: number) => {
 }
 
 const TIME_ORIGIN = new Date(2000, 0, 1, 0, 0, 0, 0).getTime()
+const TIME_NUDGE_MS = 5
 
 function TimeParts({value, onChange, onUseCurrent, label, disabled}: {
     value: number;
@@ -48,28 +49,23 @@ function TimeParts({value, onChange, onUseCurrent, label, disabled}: {
             if (nextDate) onChange(Math.max(0, nextDate.getTime() - TIME_ORIGIN))
         },
     })
-    const inputClass = "h-9 min-w-[1.5rem] w-[1.5rem] border-0 bg-transparent px-0 mx-0 text-center font-mono text-sm tabular-nums outline-none focus-visible:ring-0"
+    const inputClass = "h-9 min-w-[2.5rem] w-[2.5rem] border-0 bg-transparent px-0 mx-0 text-center font-mono text-sm tabular-nums outline-none focus-visible:ring-0"
 
-    return <div className="flex min-w-0 flex-wrap items-center gap-2" dir="ltr">
-        <div {...getRootProps()} role="group" aria-label={label}
-             className="flex min-w-0 items-center gap-0.5 rounded-lg border border-input bg-background px-1.5">
-            <input {...getInputProps("hours")} aria-label={`${label}، ساعت`} disabled={disabled}
-                   className={inputClass}/>
+    return <div className="flex min-w-0 flex-wrap items-center justify-end gap-2" dir="ltr">
+        <div {...getRootProps()} role="group" aria-label={label} className="flex min-w-0 items-center gap-0.5 rounded-lg border border-input bg-background px-1.5">
+            <input {...getInputProps("hours")} aria-label={`${label}، ساعت`} disabled={disabled} className={inputClass}/>
             <span aria-hidden="true" className="px-px text-muted-foreground">:</span>
-            <input {...getInputProps("minutes")} aria-label={`${label}، دقیقه`} disabled={disabled}
-                   className={inputClass}/>
+            <input {...getInputProps("minutes")} aria-label={`${label}، دقیقه`} disabled={disabled} className={inputClass}/>
             <span aria-hidden="true" className="px-px text-muted-foreground">:</span>
-            <input {...getInputProps("seconds")} aria-label={`${label}، ثانیه`} disabled={disabled}
-                   className={inputClass}/>
+            <input {...getInputProps("seconds")} aria-label={`${label}، ثانیه`} disabled={disabled} className={inputClass}/>
             <span aria-hidden="true" className="px-px text-muted-foreground">.</span>
-            <input {...getInputProps("milliseconds")} aria-label={`${label}، میلی‌ثانیه`} disabled={disabled}
-                   className={cn(inputClass, "min-w-[2.5rem] w-16")}/>
+            <input {...getInputProps("milliseconds")} aria-label={`${label}، میلی‌ثانیه`} disabled={disabled} className={cn(inputClass, "min-w-[3rem] w-16")}/>
+
+            <Button type="button" size="icon-sm" variant="ghost"  disabled={disabled} onClick={onUseCurrent} aria-label={`گذاشتن زمان فعلی پلیر در ${label}`} title="گرفتن زمان فعلی پلیر">
+                <HugeiconsIcon icon={label==="زمان شروع" ? ArrowRightFromLineIcon : ArrowLeftFromLineIcon} size={17} className="text-destructive" />
+            </Button>
         </div>
-        <Button type="button" size="sm" disabled={disabled} onClick={onUseCurrent}
-                aria-label={`گذاشتن زمان فعلی پلیر در ${label}`} title="گرفتن زمان فعلی پلیر"
-                className="bg-brand-deep px-8">
-            زمان کنونی
-        </Button>
+
     </div>
 }
 
@@ -109,6 +105,7 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
     const frameDurationRef = useRef(1 / 30)
     const temporaryIdRef = useRef(-1)
     const timerRef = useRef<number | null>(null)
+    const nudgeIntervalRef = useRef<number | null>(null)
     const persistRef = useRef<(id: number, next: Draft, create?: boolean) => Promise<void>>(async () => {
     })
 
@@ -268,6 +265,7 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
     }
 
     const changeTimeMs = (field: "start" | "end", value: number) => {
+        if (!draftRef.current) return
         const next = {...draftRef.current!, [field === "start" ? "startMs" : "endMs"]: value}
         if (next.endMs <= next.startMs) {
             if (field === "start") {
@@ -279,6 +277,64 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
         setSaveError(null)
         updateDraft(next)
     }
+
+    const stopTimeNudge = useCallback(() => {
+        if (nudgeIntervalRef.current !== null) {
+            window.clearInterval(nudgeIntervalRef.current)
+            nudgeIntervalRef.current = null
+        }
+    }, [])
+
+    useEffect(() => stopTimeNudge, [stopTimeNudge])
+
+    const startTimeNudge = (field: "start" | "end", direction: -1 | 1) => {
+        stopTimeNudge()
+        const nudge = () => {
+            const current = draftRef.current
+            if (!current) return
+            const key = field === "start" ? "startMs" : "endMs"
+            changeTimeMs(field, Math.max(0, current[key] + direction * TIME_NUDGE_MS))
+        }
+        nudge()
+        nudgeIntervalRef.current = window.setInterval(nudge, 50)
+    }
+
+    const timeNudgeButtons = (field: "start" | "end") => <div className="mt-1 flex justify-end gap-1" dir="ltr">
+        {([
+            {direction: -1 as const, icon: ArrowLeft04Icon, label: "عقب"},
+            {direction: 1 as const, icon: ArrowRight04Icon, label: "جلو"},
+        ]).map(({direction, icon, label}) => (
+            <Button
+                key={`${field}-${direction}`}
+                type="button"
+                variant="outline"
+                size="icon-sm"
+                className="touch-none select-none"
+                disabled={!activeDraft}
+                aria-label={`${label} بردن ${field === "start" ? "زمان شروع" : "زمان پایان"}`}
+                title={`${label} بردن زمان (${TIME_NUDGE_MS} میلی‌ثانیه)`}
+                onPointerDown={(event) => {
+                    if (event.button !== 0) return
+                    event.preventDefault()
+                    startTimeNudge(field, direction)
+                }}
+                onPointerUp={stopTimeNudge}
+                onPointerOut={(event) => {
+                    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) stopTimeNudge()
+                }}
+                onPointerCancel={stopTimeNudge}
+                onKeyDown={(event) => {
+                    if ((event.key === " " || event.key === "Enter") && !event.repeat) startTimeNudge(field, direction)
+                }}
+                onKeyUp={(event) => {
+                    if (event.key === " " || event.key === "Enter") stopTimeNudge()
+                }}
+                onBlur={stopTimeNudge}
+            >
+                <HugeiconsIcon icon={icon} size={16}/>
+            </Button>
+        ))}
+    </div>
 
     const setFieldToPlayerTime = (field: "start" | "end") => {
         const player = mediaRef.current
@@ -387,208 +443,8 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
     const activeDraft = selectedId ? draft : null
 
     return (
-        <div dir="rtl"
-             className="grid h-[calc(100dvh-17.5rem-5rem)] min-h-0 grid-cols-1 gap-4 pb-2 lg:grid-cols-[380px_minmax(0,1fr)]">
-            <Card className="order-2 flex min-h-0 min-w-0 flex-col overflow-hidden py-0 shadow-none">
-                <CardContent className="flex min-h-0 flex-1 flex-col p-0">
-                    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-                        <div className="min-h-0 flex-1 overflow-auto">
-                            <table className="w-full table-fixed text-sm">
-                                <thead
-                                    className="sticky top-0 z-20 bg-muted/90 text-xs text-muted-foreground backdrop-blur">
-                                <tr>
-                                    <th className="w-24 px-2 py-3 text-center font-medium">زمان شروع</th>
-                                    <th className="w-24 px-2 py-3 text-center font-medium">زمان پایان</th>
-                                    <th className="px-4 py-3 text-center font-medium">جملات</th>
-                                    <th className="w-12 px-1 py-3 text-center font-medium">عملیات</th>
-                                </tr>
-                                </thead>
-                                <tbody className="divide-y">
-                                {phrases.map((phrase, index) => (
-                                    <tr
-                                        key={phrase.id}
-                                        ref={(node) => {
-                                            if (node) rowRefs.current.set(phrase.id, node); else rowRefs.current.delete(phrase.id)
-                                        }}
-                                        onClick={() => selectPhrase(phrase)}
-                                        onDoubleClick={() => {
-                                            const player = mediaRef.current
-                                            if (!player) return
-                                            if (!player.paused && doubleClickedRef.current === phrase.id) {
-                                                player.pause()
-                                            } else {
-                                                seek(phrase.startMs)
-                                                play()
-                                            }
-                                            doubleClickedRef.current = phrase.id
-                                        }}
-                                        className={cn(
-                                            "group relative cursor-pointer transition-colors hover:bg-muted/50",
-                                            selectedId === phrase.id && "bg-brand-deep/10 hover:bg-brand-deep/10",
-                                            visiblePlayingId === phrase.id && "font-semibold"
-                                        )}>
-                                        <td className="px-2 py-3 text-center font-mono text-xs tabular-nums" dir="ltr">{formatTime(phrase.startMs)}</td>
-                                        <td className="px-2 py-3 text-center font-mono text-xs tabular-nums" dir="ltr">{formatTime(phrase.endMs)}</td>
-                                        <td className="px-4 py-3">
-                                            <div className="space-y-1">
-                                                {phrase.sentences.map((line, lineIndex) =>
-                                                    <div
-                                                        key={lineIndex} className="grid grid-cols-2 gap-4">
-                                                        <span dir="ltr" className="truncate text-left">
-                                                        {line.en || <span className="text-muted-foreground">—</span>}
-                                                        </span>
-                                                        <span className="truncate">
-                                                          {line.fa || <span className="text-muted-foreground">—</span>}
-                                                        </span>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        </td>
-                                        <td className="relative px-1 py-2 text-center">
-                                            <div className="flex justify-center"
-                                                 onClick={(e) => e.stopPropagation()}>
-                                                <Button
-                                                    type="button"
-                                                    variant="ghost"
-                                                    size="icon-sm"
-                                                    aria-label="حذف عبارت"
-                                                    title="حذف"
-                                                    onClick={() => void remove(phrase)}>
-                                                    <HugeiconsIcon icon={Delete02Icon} size={17}
-                                                                   className="text-destructive"/>
-                                                </Button>
-                                            </div>
-
-                                            {/* دکمه افزودن بعد - روی مرز پایینی، لبه سمت چپ رکورد */}
-                                            <Button
-                                                type="button"
-                                                variant="secondary"
-                                                size="icon-sm"
-                                                aria-label="افزودن عبارت بعد"
-                                                title="افزودن بعد"
-                                                onClick={(e) => {
-                                                    e.stopPropagation()
-                                                    void insertPhrase(index, "after")
-                                                }}
-                                                className="absolute -bottom-3 left-0 z-30 flex h-6 w-6 items-center justify-center rounded-full border bg-background opacity-0 shadow-sm transition-opacity group-hover:opacity-100"
-                                            >
-                                                <HugeiconsIcon icon={Add01Icon} size={14}/>
-                                            </Button>
-
-                                            {/* دکمه افزودن قبل - فقط برای رکورد اول، روی مرز بالایی، لبه سمت چپ رکورد */}
-                                            {index === 0 && (
-                                                <Button
-                                                    type="button"
-                                                    variant="secondary"
-                                                    size="icon-sm"
-                                                    aria-label="افزودن عبارت قبل"
-                                                    title="افزودن قبل"
-                                                    onClick={(e) => {
-                                                        e.stopPropagation()
-                                                        void insertPhrase(index, "before")
-                                                    }}
-                                                    className="absolute -top-3 left-0 z-30 flex h-6 w-6 items-center justify-center rounded-full border bg-background opacity-0 shadow-sm transition-opacity group-hover:opacity-100"
-                                                >
-                                                    <HugeiconsIcon icon={Add01Icon} size={14}/>
-                                                </Button>
-                                            )}
-                                        </td>
-                                    </tr>
-                                ))}
-                                {phrases.length === 0 && (
-                                    <tr>
-                                        <td colSpan={4} className="h-36 px-4 text-center text-muted-foreground">
-                                            <div className="flex flex-col items-center gap-3">
-                                                <span>هنوز عبارتی ثبت نشده است.</span>
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    size="sm"
-                                                    onClick={() => void insertPhrase(0, "after")}
-                                                >
-                                                    <HugeiconsIcon icon={Add01Icon} size={16}/>
-                                                    افزودن اولین عبارت
-                                                </Button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                )}
-                                </tbody>
-                            </table>
-                        </div>
-                        <div
-                            className="relative z-10 shrink-0 border-t bg-background p-4 shadow-[0_-3px_8px_-5px_rgba(15,23,42,0.35)] md:p-5">
-                            <fieldset disabled={!activeDraft}
-                                      className="grid grid-cols-1 gap-4 disabled:opacity-55 md:grid-cols-[150px_150px_minmax(0,1fr)]">
-                                <div>
-                                    <label className="space-y-1.5 text-xs text-muted-foreground">
-                                        <div className="pb-1">زمان شروع</div>
-                                        <TimeParts label="زمان شروع" value={activeDraft?.startMs ?? 0}
-                                                   onChange={(value) => changeTimeMs("start", value)}
-                                                   onUseCurrent={() => setFieldToPlayerTime("start")}
-                                                   disabled={!activeDraft}/>
-                                    </label>
-                                </div>
-                                <div>
-                                    <label className="space-y-1.5 text-xs text-muted-foreground">
-                                        <div className="pb-1">زمان پایان</div>
-                                        <TimeParts label="زمان پایان" value={activeDraft?.endMs ?? 0}
-                                                   onChange={(value) => changeTimeMs("end", value)}
-                                                   onUseCurrent={() => setFieldToPlayerTime("end")}
-                                                   disabled={!activeDraft}/>
-                                    </label>
-                                </div>
-                                <div className="space-y-2">
-                                    <div className="grid grid-cols-2 gap-3 text-xs text-muted-foreground">
-                                        <span className="text-center" dir="ltr">English</span>
-                                        <span className="text-center" dir="rtl">فارسی</span>
-                                    </div>
-                                    {activeDraft?.sentences.map((line, index) =>
-                                        <div key={index} className="flex items-center gap-2">
-                                            <Input
-                                                dir="ltr"
-                                                value={line.en} aria-label={`جمله انگلیسی ${index + 1}`}
-                                                placeholder="English sentence" className="text-left"
-                                                onChange={(event) => {
-                                                    const sentences = [...(draftRef.current?.sentences ?? [])];
-                                                    sentences[index] = {...sentences[index], en: event.target.value};
-                                                    updateDraft({...draftRef.current!, sentences})
-                                                }}
-                                            />
-                                            <Input
-                                                value={line.fa} aria-label={`جمله فارسی ${index + 1}`}
-                                                placeholder="جمله فارسی"
-                                                onChange={(event) => {
-                                                    const sentences = [...(draftRef.current?.sentences ?? [])];
-                                                    sentences[index] = {...sentences[index], fa: event.target.value};
-                                                    updateDraft({...draftRef.current!, sentences})
-                                                }}
-                                            />
-                                            <Button
-                                                type="button" variant="ghost" size="icon-sm" aria-label="حذف جفت جمله"
-                                                disabled={activeDraft.sentences.length <= 1}
-                                                onClick={() => updateDraft({
-                                                    ...draftRef.current!,
-                                                    sentences: draftRef.current!.sentences.filter((_, i) => i !== index)
-                                                })}
-                                            ><HugeiconsIcon icon={Delete02Icon} size={16}/></Button>
-                                        </div>
-                                    )}
-                                    <Button
-                                        type="button" variant="outline" size="sm"
-                                        onClick={() => updateDraft({...draftRef.current!, sentences: [...draftRef.current!.sentences, {en: "", fa: ""}]})}
-                                    >
-                                        <HugeiconsIcon icon={Add01Icon} size={16}/> افزودن جمله
-                                    </Button>
-
-
-                                </div>
-                            </fieldset>
-                        </div>
-                    </div>
-                </CardContent>
-            </Card>
-            <div className="order-1 flex min-w-0 flex-col gap-4 self-start">
+        <div className="grid h-[calc(100dvh-17.5rem-5rem)] min-h-0 grid-cols-2 gap-4 pb-2 lg:grid-cols-[5fr_6fr]">
+            <div className="flex min-w-0 flex-col gap-4 self-start">
                 <Card className="flex min-w-0 flex-col overflow-hidden py-0 shadow-none">
                     <CardContent className="flex flex-col gap-4 p-4">
                     <span className="ms-auto font-mono text-xs tabular-nums">
@@ -610,16 +466,18 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
                                 </VideoPlayer>
                             ) : (
                                 <AudioPlayer>
-                                    {/*<AudioSkin style={{width: "100%", minHeight: 88}}>*/}
+                                    <AudioSkin
+                                        style={{width: "100%"}}
+                                        className="[&_.audio-seek-button]:hidden [&_.audio-controls-end]:hidden"
+                                    >
                                         <Audio
                                             ref={mediaRef as React.RefObject<HTMLAudioElement>}
                                             src={mediaUrl}
                                             preload="metadata"
-                                            controls
                                             onError={() => setSaveError("پخش فایل مدیا ممکن نیست")}
                                             style={{width: "100%"}}
                                         />
-                                    {/*</AudioSkin>*/}
+                                    </AudioSkin>
                                 </AudioPlayer>
                             ) : (
                                 <div className="flex h-40 items-center justify-center text-sm text-white/70">فایلی برای پخش
@@ -655,7 +513,204 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
                         <span className="sr-only" role="status">{saving ? "در حال ذخیره" : "ذخیره‌شده"}</span>
                     </CardContent>
                 </Card>
+                <Card className="shadow-none">
+                    <CardContent>
+                        <div className="relative z-10 shrink-0">
+                            <fieldset disabled={!activeDraft} className="grid grid-cols-1 gap-8 disabled:opacity-55 md:grid-cols-[1fr_1fr]">
+                                <div>
+                                    <label className="space-y-1.5 text-xs text-muted-foreground">
+                                        <div className="pb-1">زمان پایان</div>
+                                        <TimeParts label="زمان پایان" value={activeDraft?.endMs ?? 0}
+                                                   onChange={(value) => changeTimeMs("end", value)}
+                                                   onUseCurrent={() => setFieldToPlayerTime("end")}
+                                                   disabled={!activeDraft}/>
+                                        {timeNudgeButtons("end")}
+                                    </label>
+                                </div>
+                                <div>
+                                    <label className="space-y-1.5 text-xs text-muted-foreground">
+                                        <div className="pb-1">زمان شروع</div>
+                                        <TimeParts label="زمان شروع" value={activeDraft?.startMs ?? 0}
+                                                   onChange={(value) => changeTimeMs("start", value)}
+                                                   onUseCurrent={() => setFieldToPlayerTime("start")}
+                                                   disabled={!activeDraft}/>
+                                        {timeNudgeButtons("start")}
+                                    </label>
+                                </div>
+                            </fieldset>
+                            <div className="space-y-2 pt-4 mt-4 border-t text-left">
+                                {activeDraft?.sentences.map((line, index) =>
+                                    <div key={index} className="flex items-center gap-2" dir="ltr">
+                                        <Input
+                                            dir="ltr"
+                                            value={line.en} aria-label={`جمله انگلیسی ${index + 1}`}
+                                            placeholder="English sentence" className="text-left"
+                                            onChange={(event) => {
+                                                const sentences = [...(draftRef.current?.sentences ?? [])];
+                                                sentences[index] = {...sentences[index], en: event.target.value};
+                                                updateDraft({...draftRef.current!, sentences})
+                                            }}
+                                        />
+                                        <Input
+                                            value={line.fa} aria-label={`جمله فارسی ${index + 1}`}
+                                            placeholder="جمله فارسی"
+                                            onChange={(event) => {
+                                                const sentences = [...(draftRef.current?.sentences ?? [])];
+                                                sentences[index] = {...sentences[index], fa: event.target.value};
+                                                updateDraft({...draftRef.current!, sentences})
+                                            }}
+                                        />
+                                        <Button
+                                            type="button" variant="ghost" size="icon-sm" aria-label="حذف جفت جمله"
+                                            disabled={activeDraft.sentences.length <= 1}
+                                            onClick={() => updateDraft({
+                                                ...draftRef.current!,
+                                                sentences: draftRef.current!.sentences.filter((_, i) => i !== index)
+                                            })}
+                                        ><HugeiconsIcon icon={Delete02Icon} size={16}/></Button>
+                                    </div>
+                                )}
+                                <Button
+                                    type="button" variant="outline" size="sm"
+                                    onClick={() => updateDraft({...draftRef.current!, sentences: [...draftRef.current!.sentences, {en: "", fa: ""}]})}
+                                >
+                                    <HugeiconsIcon icon={Add01Icon} size={16}/> افزودن جمله
+                                </Button>
+                            </div>
+                        </div>
+                    </CardContent>
+                </Card>
                 <ImportPhrasesDialog mediaId={mediaId} onImported={handleImported}/>
+            </div>
+            <div className="flex-col h-full overflow-hidden">
+                <Card className="flex min-h-0 min-w-0 overflow-hidden py-0 shadow-none h-full overflow-hidden">
+                    <CardContent className="flex min-h-0 flex-1 flex-col p-0 h-full overflow-auto">
+                        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                            <div className="min-h-0 flex-1 overflow-auto">
+                                <table className="w-full table-fixed text-sm">
+                                    <thead className="sticky top-0 z-20 bg-muted/90 text-xs text-muted-foreground backdrop-blur">
+                                    <tr>
+                                        <th className="w-24 px-2 py-3 text-center font-medium">زمان شروع</th>
+                                        <th className="w-24 px-2 py-3 text-center font-medium">زمان پایان</th>
+                                        <th className="px-4 py-3 text-center font-medium">جملات</th>
+                                        <th className="w-12 px-1 py-3 text-center font-medium">عملیات</th>
+                                    </tr>
+                                    </thead>
+                                    <tbody className="divide-y">
+                                    {phrases.map((phrase, index) => (
+                                        <tr
+                                            key={phrase.id}
+                                            ref={(node) => {
+                                                if (node) rowRefs.current.set(phrase.id, node); else rowRefs.current.delete(phrase.id)
+                                            }}
+                                            onClick={() => selectPhrase(phrase)}
+                                            onDoubleClick={() => {
+                                                const player = mediaRef.current
+                                                if (!player) return
+                                                if (!player.paused && doubleClickedRef.current === phrase.id) {
+                                                    player.pause()
+                                                } else {
+                                                    seek(phrase.startMs)
+                                                    play()
+                                                }
+                                                doubleClickedRef.current = phrase.id
+                                            }}
+                                            className={cn(
+                                                "group relative cursor-pointer transition-colors hover:bg-muted/50",
+                                                selectedId === phrase.id && "bg-brand-deep/10 hover:bg-brand-deep/10",
+                                                visiblePlayingId === phrase.id && "font-semibold"
+                                            )}>
+                                            <td className="px-2 py-3 text-center font-mono text-xs tabular-nums" dir="ltr">{formatTime(phrase.startMs)}</td>
+                                            <td className="px-2 py-3 text-center font-mono text-xs tabular-nums" dir="ltr">{formatTime(phrase.endMs)}</td>
+                                            <td className="px-4 py-3">
+                                                <div className="space-y-1">
+                                                    {phrase.sentences.map((line, lineIndex) =>
+                                                        <div
+                                                            key={lineIndex} className="grid grid-cols-2 gap-4">
+                                                            <span dir="ltr" className="truncate text-left">
+                                                            {line.en || <span className="text-muted-foreground">—</span>}
+                                                            </span>
+                                                            <span className="truncate">
+                                                              {line.fa || <span className="text-muted-foreground">—</span>}
+                                                            </span>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </td>
+                                            <td className="relative px-1 py-2 text-center">
+                                                <div className="flex justify-center"
+                                                     onClick={(e) => e.stopPropagation()}>
+                                                    <Button
+                                                        type="button"
+                                                        variant="ghost"
+                                                        size="icon-sm"
+                                                        aria-label="حذف عبارت"
+                                                        title="حذف"
+                                                        onClick={() => void remove(phrase)}>
+                                                        <HugeiconsIcon icon={Delete02Icon} size={17} className="text-destructive"/>
+                                                    </Button>
+                                                </div>
+
+                                                {/* دکمه افزودن بعد - روی مرز پایینی، لبه سمت چپ رکورد */}
+                                                <Button
+                                                    type="button"
+                                                    variant="secondary"
+                                                    size="icon-sm"
+                                                    aria-label="افزودن عبارت بعد"
+                                                    title="افزودن بعد"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation()
+                                                        void insertPhrase(index, "after")
+                                                    }}
+                                                    className="absolute -bottom-3 left-0 z-30 flex h-6 w-6 items-center justify-center rounded-full border bg-background opacity-0 shadow-sm transition-opacity group-hover:opacity-100"
+                                                >
+                                                    <HugeiconsIcon icon={Add01Icon} size={14}/>
+                                                </Button>
+
+                                                {/* دکمه افزودن قبل - فقط برای رکورد اول، روی مرز بالایی، لبه سمت چپ رکورد */}
+                                                {index === 0 && (
+                                                    <Button
+                                                        type="button"
+                                                        variant="secondary"
+                                                        size="icon-sm"
+                                                        aria-label="افزودن عبارت قبل"
+                                                        title="افزودن قبل"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation()
+                                                            void insertPhrase(index, "before")
+                                                        }}
+                                                        className="absolute -top-3 left-0 z-30 flex h-6 w-6 items-center justify-center rounded-full border bg-background opacity-0 shadow-sm transition-opacity group-hover:opacity-100"
+                                                    >
+                                                        <HugeiconsIcon icon={Add01Icon} size={14}/>
+                                                    </Button>
+                                                )}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                    {phrases.length === 0 && (
+                                        <tr>
+                                            <td colSpan={4} className="h-36 px-4 text-center text-muted-foreground">
+                                                <div className="flex flex-col items-center gap-3">
+                                                    <span>هنوز عبارتی ثبت نشده است.</span>
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        size="sm"
+                                                        onClick={() => void insertPhrase(0, "after")}
+                                                    >
+                                                        <HugeiconsIcon icon={Add01Icon} size={16}/>
+                                                        افزودن اولین عبارت
+                                                    </Button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    )}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </CardContent>
+                </Card>
             </div>
         </div>
     )

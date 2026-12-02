@@ -45,7 +45,7 @@ export default async function MediaLayout({ children, params }: Props & { childr
     const label = mediaLabel(media.title, media.id)
 
     return (
-        <div className="space-y-4">
+        <div className="space-y-4 h-full">
             <div>
                 <h1 className="text-xl font-bold">جزئیات مدیا</h1>
                 <Breadcrumb className="mt-1">
@@ -95,7 +95,6 @@ export default async function MediaLayout({ children, params }: Props & { childr
                     <MediaTabs mediaId={media.id} />
                 </div>
             </Card>
-
             {children}
         </div>
     )
