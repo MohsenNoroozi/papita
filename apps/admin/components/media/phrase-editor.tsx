@@ -4,7 +4,7 @@ import {useCallback, useEffect, useMemo, useRef, useState} from "react"
 import {HugeiconsIcon} from "@hugeicons/react"
 import {Add01Icon, Delete02Icon, RepeatIcon, ArrowLeft04Icon, ArrowRight04Icon} from "@hugeicons/core-free-icons"
 import {useTimescape} from "timescape/react"
-import {Audio, AudioPlayer, AudioSkin} from "@videojs/react/audio"
+import {Audio, AudioPlayer} from "@videojs/react/audio"
 import {Video, VideoPlayer, VideoSkin} from "@videojs/react/video"
 import "@videojs/react/audio/skin.css"
 import "@videojs/react/video/skin.css"
@@ -295,9 +295,11 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
 
     const stepVideoFrame = (direction: -1 | 1) => {
         const player = mediaRef.current
-        if (!(player instanceof HTMLVideoElement)) return
+        if (!player) return
         player.pause()
-        seek((player.currentTime + direction * 1.5 * frameDurationRef.current) * 1000)
+        // Audio has no video frames; use a precise 100 ms nudge for timing phrases.
+        const stepSeconds = player instanceof HTMLVideoElement ? 1.5 * frameDurationRef.current : 0.1
+        seek((player.currentTime + direction * stepSeconds) * 1000)
     }
 
     const toggleLoopMode = () => {
@@ -594,7 +596,7 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
                         <span className="text-muted-foreground">/</span>
                         {formatTime(durationMs)}
                     </span>
-                        <div className="overflow-hidden rounded-xl bg-black">
+                        <div className={cn("overflow-hidden rounded-xl", mediaType === "video" ? "bg-black" : "border bg-muted/30 p-3")}>
                             {mediaUrl ? mediaType === "video" ? (
                                 <VideoPlayer>
                                     <VideoSkin style={{width: "100%", aspectRatio: "16 / 9"}}>
@@ -608,13 +610,16 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
                                 </VideoPlayer>
                             ) : (
                                 <AudioPlayer>
-                                    <AudioSkin style={{width: "100%"}}>
+                                    {/*<AudioSkin style={{width: "100%", minHeight: 88}}>*/}
                                         <Audio
                                             ref={mediaRef as React.RefObject<HTMLAudioElement>}
                                             src={mediaUrl}
                                             preload="metadata"
-                                            onError={() => setSaveError("پخش فایل مدیا ممکن نیست")}/>
-                                    </AudioSkin>
+                                            controls
+                                            onError={() => setSaveError("پخش فایل مدیا ممکن نیست")}
+                                            style={{width: "100%"}}
+                                        />
+                                    {/*</AudioSkin>*/}
                                 </AudioPlayer>
                             ) : (
                                 <div className="flex h-40 items-center justify-center text-sm text-white/70">فایلی برای پخش
@@ -628,7 +633,7 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
                                     aria-label={loopSelected ? "تکرار عبارت انتخاب‌شده فعال" : "پخش پیوسته فعال"}
                                     title={loopSelected ? "فقط عبارت انتخاب‌شده" : "پخش پیوسته"}><HugeiconsIcon
                                 icon={RepeatIcon} size={18}/></Button>
-                            {mediaType === "video" && <>
+                            <>
                                 <Button
                                     type="button" variant="outline" size="icon-sm"
                                     onClick={() => stepVideoFrame(1)}
@@ -644,7 +649,6 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
                                     <HugeiconsIcon icon={ArrowLeft04Icon} size={17}/>
                                 </Button>
                             </>
-                            }
                         </div>
 
                         {saveError && <p role="status" className="text-sm text-destructive">{saveError}</p>}
