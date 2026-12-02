@@ -2,7 +2,17 @@
 
 import {useCallback, useEffect, useMemo, useRef, useState} from "react"
 import {HugeiconsIcon} from "@hugeicons/react"
-import {Add01Icon, Delete02Icon, RepeatIcon, ArrowLeft04Icon, ArrowRight04Icon, ArrowRightFromLineIcon, ArrowLeftFromLineIcon} from "@hugeicons/core-free-icons"
+import {
+    Add01Icon,
+    Delete02Icon,
+    RepeatIcon,
+    ArrowLeft04Icon,
+    ArrowRight04Icon,
+    PlayIcon,
+    PauseIcon,
+    ArrowDownToDotIcon,
+    ArrowLeftToLineIcon, ArrowRightToLineIcon
+} from "@hugeicons/core-free-icons"
 import {useTimescape} from "timescape/react"
 import {Audio, AudioPlayer, AudioSkin} from "@videojs/react/audio"
 import {Video, VideoPlayer, VideoSkin} from "@videojs/react/video"
@@ -33,12 +43,12 @@ const formatTime = (ms: number) => {
 const TIME_ORIGIN = new Date(2000, 0, 1, 0, 0, 0, 0).getTime()
 const TIME_NUDGE_MS = 5
 
-function TimeParts({value, onChange, onUseCurrent, label, disabled}: {
+function TimeParts({value, onChange, label, disabled, showHours}: {
     value: number;
     onChange: (value: number) => void;
-    onUseCurrent: () => void;
     label: string;
     disabled: boolean;
+    showHours: boolean;
 }) {
     const date = useMemo(() => new Date(TIME_ORIGIN + Math.max(0, value)), [value])
     const {getInputProps, getRootProps} = useTimescape({
@@ -53,19 +63,16 @@ function TimeParts({value, onChange, onUseCurrent, label, disabled}: {
 
     return <div className="flex min-w-0 flex-wrap items-center justify-end gap-2" dir="ltr">
         <div {...getRootProps()} role="group" aria-label={label} className="flex min-w-0 items-center gap-0.5 rounded-lg border border-input bg-background px-1.5">
-            <input {...getInputProps("hours")} aria-label={`${label}، ساعت`} disabled={disabled} className={inputClass}/>
-            <span aria-hidden="true" className="px-px text-muted-foreground">:</span>
+            {showHours && <>
+                <input {...getInputProps("hours")} aria-label={`${label}، ساعت`} disabled={disabled} className={inputClass}/>
+                <span aria-hidden="true" className="px-px text-muted-foreground">:</span>
+            </>}
             <input {...getInputProps("minutes")} aria-label={`${label}، دقیقه`} disabled={disabled} className={inputClass}/>
             <span aria-hidden="true" className="px-px text-muted-foreground">:</span>
             <input {...getInputProps("seconds")} aria-label={`${label}، ثانیه`} disabled={disabled} className={inputClass}/>
             <span aria-hidden="true" className="px-px text-muted-foreground">.</span>
             <input {...getInputProps("milliseconds")} aria-label={`${label}، میلی‌ثانیه`} disabled={disabled} className={cn(inputClass, "min-w-[3rem] w-16")}/>
-
-            <Button type="button" size="icon-sm" variant="ghost"  disabled={disabled} onClick={onUseCurrent} aria-label={`گذاشتن زمان فعلی پلیر در ${label}`} title="گرفتن زمان فعلی پلیر">
-                <HugeiconsIcon icon={label==="زمان شروع" ? ArrowRightFromLineIcon : ArrowLeftFromLineIcon} size={17} className="text-destructive" />
-            </Button>
         </div>
-
     </div>
 }
 
@@ -87,6 +94,7 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
     const [selectedId, setSelectedId] = useState<number | null>(null)
     const [draft, setDraft] = useState<Draft | null>(null)
     const [currentMs, setCurrentMs] = useState(0)
+    const [isPlaying, setIsPlaying] = useState(false)
     const [durationMs, setDurationMs] = useState(0)
     const [loopSelected, setLoopSelected] = useState(false)
     const [saving, setSaving] = useState(false)
@@ -106,6 +114,7 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
     const temporaryIdRef = useRef(-1)
     const timerRef = useRef<number | null>(null)
     const nudgeIntervalRef = useRef<number | null>(null)
+    const playerStepIntervalRef = useRef<number | null>(null)
     const persistRef = useRef<(id: number, next: Draft, create?: boolean) => Promise<void>>(async () => {
     })
 
@@ -207,6 +216,7 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
         const player = mediaRef.current
         if (!player) return
         const syncPlayerState = () => {
+            setIsPlaying(!player.paused)
             if (Number.isFinite(player.duration) && player.duration > 0) {
                 setDurationMs(Math.floor(player.duration * 1000))
             }
@@ -285,7 +295,19 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
         }
     }, [])
 
-    useEffect(() => stopTimeNudge, [stopTimeNudge])
+    const stopPlayerStep = useCallback(() => {
+        if (playerStepIntervalRef.current !== null) {
+            window.clearInterval(playerStepIntervalRef.current)
+            playerStepIntervalRef.current = null
+        }
+    }, [])
+
+    useEffect(() => {
+        return () => {
+            stopTimeNudge()
+            stopPlayerStep()
+        }
+    }, [stopPlayerStep, stopTimeNudge])
 
     const startTimeNudge = (field: "start" | "end", direction: -1 | 1) => {
         stopTimeNudge()
@@ -299,42 +321,38 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
         nudgeIntervalRef.current = window.setInterval(nudge, 50)
     }
 
-    const timeNudgeButtons = (field: "start" | "end") => <div className="mt-1 flex justify-end gap-1" dir="ltr">
-        {([
-            {direction: -1 as const, icon: ArrowLeft04Icon, label: "عقب"},
-            {direction: 1 as const, icon: ArrowRight04Icon, label: "جلو"},
-        ]).map(({direction, icon, label}) => (
-            <Button
-                key={`${field}-${direction}`}
-                type="button"
-                variant="outline"
-                size="icon-sm"
-                className="touch-none select-none"
-                disabled={!activeDraft}
-                aria-label={`${label} بردن ${field === "start" ? "زمان شروع" : "زمان پایان"}`}
-                title={`${label} بردن زمان (${TIME_NUDGE_MS} میلی‌ثانیه)`}
-                onPointerDown={(event) => {
-                    if (event.button !== 0) return
-                    event.preventDefault()
-                    startTimeNudge(field, direction)
-                }}
-                onPointerUp={stopTimeNudge}
-                onPointerOut={(event) => {
-                    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) stopTimeNudge()
-                }}
-                onPointerCancel={stopTimeNudge}
-                onKeyDown={(event) => {
-                    if ((event.key === " " || event.key === "Enter") && !event.repeat) startTimeNudge(field, direction)
-                }}
-                onKeyUp={(event) => {
-                    if (event.key === " " || event.key === "Enter") stopTimeNudge()
-                }}
-                onBlur={stopTimeNudge}
-            >
-                <HugeiconsIcon icon={icon} size={16}/>
-            </Button>
-        ))}
-    </div>
+    const timeNudgeButton = (field: "start" | "end", direction: -1 | 1) =>
+        <Button
+            key={`${field}-${direction}`}
+            type="button"
+            variant="outline"
+            size="icon-sm"
+            className="touch-none select-none"
+            disabled={!activeDraft}
+            onClick={(event) => event.preventDefault()}
+            aria-label={`${direction === -1 ? 'عقب' : 'جلو'} بردن ${field === "start" ? "زمان شروع" : "زمان پایان"}`}
+            title={`${direction === -1 ? 'عقب' : 'جلو'} بردن زمان (${TIME_NUDGE_MS} میلی‌ثانیه)`}
+            onPointerDown={(event) => {
+                if (event.button !== 0) return
+                event.preventDefault()
+                startTimeNudge(field, direction)
+            }}
+            onPointerUp={stopTimeNudge}
+            onPointerOut={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) stopTimeNudge()
+            }}
+            onPointerCancel={stopTimeNudge}
+            onKeyDown={(event) => {
+                if ((event.key === " " || event.key === "Enter") && !event.repeat) startTimeNudge(field, direction)
+            }}
+            onKeyUp={(event) => {
+                if (event.key === " " || event.key === "Enter") stopTimeNudge()
+            }}
+            onBlur={stopTimeNudge}
+        >
+            <HugeiconsIcon icon={direction === -1 ? ArrowLeft04Icon : ArrowRight04Icon} size={16}/>
+        </Button>
+
 
     const setFieldToPlayerTime = (field: "start" | "end") => {
         const player = mediaRef.current
@@ -356,6 +374,17 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
         // Audio has no video frames; use a precise 100 ms nudge for timing phrases.
         const stepSeconds = player instanceof HTMLVideoElement ? 1.5 * frameDurationRef.current : 0.1
         seek((player.currentTime + direction * stepSeconds) * 1000)
+    }
+
+    const startPlayerStep = (direction: -1 | 1) => {
+        stopPlayerStep()
+        stepVideoFrame(direction)
+        playerStepIntervalRef.current = window.setInterval(() => stepVideoFrame(direction), 100)
+    }
+
+    const seekToField = (field: "start" | "end") => {
+        const value = draftRef.current?.[field === "start" ? "startMs" : "endMs"]
+        if (value !== undefined) seek(value)
     }
 
     const toggleLoopMode = () => {
@@ -444,14 +473,9 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
 
     return (
         <div className="grid h-[calc(100dvh-17.5rem-5rem)] min-h-0 grid-cols-2 gap-4 pb-2 lg:grid-cols-[5fr_6fr]">
-            <div className="flex min-w-0 flex-col gap-4 self-start">
+            <div className="flex min-w-0 flex-col gap-4 self-start" dir="ltr">
                 <Card className="flex min-w-0 flex-col overflow-hidden py-0 shadow-none">
                     <CardContent className="flex flex-col gap-4 p-4">
-                    <span className="ms-auto font-mono text-xs tabular-nums">
-                        {formatTime(currentMs)}
-                        <span className="text-muted-foreground">/</span>
-                        {formatTime(durationMs)}
-                    </span>
                         <div className={cn("overflow-hidden rounded-xl", mediaType === "video" ? "bg-black" : "border bg-muted/30 p-3")}>
                             {mediaUrl ? mediaType === "video" ? (
                                 <VideoPlayer>
@@ -461,6 +485,8 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
                                             src={mediaUrl}
                                             playsInline
                                             preload="metadata"
+                                            onPlay={() => setIsPlaying(true)}
+                                            onPause={() => setIsPlaying(false)}
                                             onError={() => setSaveError("پخش فایل مدیا ممکن نیست")}/>
                                     </VideoSkin>
                                 </VideoPlayer>
@@ -474,13 +500,16 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
                                             ref={mediaRef as React.RefObject<HTMLAudioElement>}
                                             src={mediaUrl}
                                             preload="metadata"
+                                            onPlay={() => setIsPlaying(true)}
+                                            onPause={() => setIsPlaying(false)}
                                             onError={() => setSaveError("پخش فایل مدیا ممکن نیست")}
                                             style={{width: "100%"}}
                                         />
                                     </AudioSkin>
                                 </AudioPlayer>
                             ) : (
-                                <div className="flex h-40 items-center justify-center text-sm text-white/70">فایلی برای پخش
+                                <div className="flex h-40 items-center justify-center text-sm text-white/70">فایلی برای
+                                    پخش
                                     ثبت نشده است</div>
                             )}
                         </div>
@@ -491,22 +520,80 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
                                     aria-label={loopSelected ? "تکرار عبارت انتخاب‌شده فعال" : "پخش پیوسته فعال"}
                                     title={loopSelected ? "فقط عبارت انتخاب‌شده" : "پخش پیوسته"}><HugeiconsIcon
                                 icon={RepeatIcon} size={18}/></Button>
-                            <>
-                                <Button
-                                    type="button" variant="outline" size="icon-sm"
-                                    onClick={() => stepVideoFrame(1)}
-                                    disabled={!mediaUrl} aria-label="یک فریم به جلو" title="یک فریم به جلو"
-                                >
-                                    <HugeiconsIcon icon={ArrowRight04Icon} size={17}/>
-                                </Button>
-                                <Button
-                                    type="button" variant="outline" size="icon-sm"
-                                    onClick={() => stepVideoFrame(-1)}
-                                    disabled={!mediaUrl} aria-label="یک فریم به عقب" title="یک فریم به عقب"
-                                >
-                                    <HugeiconsIcon icon={ArrowLeft04Icon} size={17}/>
-                                </Button>
-                            </>
+                            <Button type="button" size="icon-sm" variant="outline" disabled={!activeDraft}
+                                    onClick={() => seekToField('start')} aria-label=" رفتن  به زمان شروع عبارت"
+                                    title="رفتن به زمان شروع عبارت">
+                                <HugeiconsIcon icon={ArrowLeftToLineIcon} size={16}/>
+                            </Button>
+                            <Button
+                                type="button" variant="outline" size="icon-sm"
+                                className="touch-none select-none"
+                                onPointerDown={(event) => {
+                                    if (event.button !== 0) return
+                                    event.preventDefault()
+                                    startPlayerStep(-1)
+                                }}
+                                onPointerUp={stopPlayerStep}
+                                onPointerLeave={stopPlayerStep}
+                                onPointerCancel={stopPlayerStep}
+                                onKeyDown={(event) => {
+                                    if ((event.key === " " || event.key === "Enter") && !event.repeat) startPlayerStep(-1)
+                                }}
+                                onKeyUp={(event) => {
+                                    if (event.key === " " || event.key === "Enter") stopPlayerStep()
+                                }}
+                                onBlur={stopPlayerStep}
+                                disabled={!mediaUrl} aria-label="یک فریم به عقب" title="یک فریم به عقب"
+                            >
+                                <HugeiconsIcon icon={ArrowLeft04Icon} size={17}/>
+                            </Button>
+                            <Button
+                                type="button" variant="secondary" size="lg"
+                                disabled={!mediaUrl}
+                                onClick={() => {
+                                    const player = mediaRef.current
+                                    if (!player) return
+                                    if (player.paused) void player.play()
+                                    else player.pause()
+                                }}
+                                aria-label={isPlaying ? "مکث" : "پخش"}
+                                title="پخش / مکث"
+                            >
+                                <HugeiconsIcon icon={isPlaying ? PauseIcon : PlayIcon} size={32}/>
+                            </Button>
+                            <Button
+                                type="button" variant="outline" size="icon-sm"
+                                className="touch-none select-none"
+                                onPointerDown={(event) => {
+                                    if (event.button !== 0) return
+                                    event.preventDefault()
+                                    startPlayerStep(1)
+                                }}
+                                onPointerUp={stopPlayerStep}
+                                onPointerLeave={stopPlayerStep}
+                                onPointerCancel={stopPlayerStep}
+                                onKeyDown={(event) => {
+                                    if ((event.key === " " || event.key === "Enter") && !event.repeat) startPlayerStep(1)
+                                }}
+                                onKeyUp={(event) => {
+                                    if (event.key === " " || event.key === "Enter") stopPlayerStep()
+                                }}
+                                onBlur={stopPlayerStep}
+                                disabled={!mediaUrl} aria-label="یک فریم به جلو" title="یک فریم به جلو"
+                            >
+                                <HugeiconsIcon icon={ArrowRight04Icon} size={17}/>
+                            </Button>
+                            <Button type="button" size="icon-sm" variant="outline" disabled={!activeDraft}
+                                    onClick={() => seekToField('end')} aria-label="رفتن پلیر به زمان پایان"
+                                    title="رفتن پلیر به زمان پایان">
+                                <HugeiconsIcon icon={ArrowRightToLineIcon} size={16}/>
+                            </Button>
+
+                            <span className="ms-auto font-mono text-xs tabular-nums">
+                                {formatTime(currentMs)}
+                                <span className="text-muted-foreground">/</span>
+                                {formatTime(durationMs)}
+                            </span>
                         </div>
 
                         {saveError && <p role="status" className="text-sm text-destructive">{saveError}</p>}
@@ -517,26 +604,50 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
                     <CardContent>
                         <div className="relative z-10 shrink-0">
                             <fieldset disabled={!activeDraft} className="grid grid-cols-1 gap-8 disabled:opacity-55 md:grid-cols-[1fr_1fr]">
-                                <div>
-                                    <label className="space-y-1.5 text-xs text-muted-foreground">
-                                        <div className="pb-1">زمان پایان</div>
-                                        <TimeParts label="زمان پایان" value={activeDraft?.endMs ?? 0}
-                                                   onChange={(value) => changeTimeMs("end", value)}
-                                                   onUseCurrent={() => setFieldToPlayerTime("end")}
-                                                   disabled={!activeDraft}/>
-                                        {timeNudgeButtons("end")}
-                                    </label>
+                                <div className="space-y-1.5 text-xs text-muted-foreground">
+                                    <div className="flex flex-col items-center gap-1">
+                                        <TimeParts
+                                            label="زمان پایان" value={activeDraft?.endMs ?? 0}
+                                            onChange={(value) => changeTimeMs("end", value)}
+                                            disabled={!activeDraft}
+                                            showHours={durationMs > 59 * 60 * 1000}
+                                        />
+                                        <div className="flex shrink-0 items-center gap-1" dir="ltr">
+                                            {timeNudgeButton("start", -1)}
+                                            <Button
+                                                type="button" variant="outline" size="icon-sm"
+                                                disabled={!activeDraft}
+                                                onClick={() => setFieldToPlayerTime('start')}
+                                                aria-label="ثبت زمان فعلی پلیر"
+                                                title="ثبت زمان فعلی پلیر">
+                                                <HugeiconsIcon icon={ArrowDownToDotIcon} size={17} className="text-destructive"/>
+                                            </Button>
+                                            {timeNudgeButton("start", 1)}
+                                        </div>
+                                    </div>
                                 </div>
-                                <div>
-                                    <label className="space-y-1.5 text-xs text-muted-foreground">
-                                        <div className="pb-1">زمان شروع</div>
-                                        <TimeParts label="زمان شروع" value={activeDraft?.startMs ?? 0}
-                                                   onChange={(value) => changeTimeMs("start", value)}
-                                                   onUseCurrent={() => setFieldToPlayerTime("start")}
-                                                   disabled={!activeDraft}/>
-                                        {timeNudgeButtons("start")}
-                                    </label>
-                                </div>
+                                <div className="space-y-1.5 text-xs text-muted-foreground">
+                                        <div className="flex flex-col items-center gap-1">
+                                            <TimeParts
+                                                label="زمان شروع" value={activeDraft?.startMs ?? 0}
+                                                onChange={(value) => changeTimeMs("start", value)}
+                                                disabled={!activeDraft}
+                                                showHours={durationMs > 59 * 60 * 1000}
+                                            />
+                                            <div className="flex shrink-0 items-center gap-1" dir="ltr">
+                                                {timeNudgeButton("end", -1)}
+                                                <Button
+                                                    type="button" variant="outline" size="icon-sm"
+                                                    disabled={!activeDraft}
+                                                    onClick={() => setFieldToPlayerTime('end')}
+                                                    aria-label="ثبت زمان فعلی پلیر"
+                                                    title="ثبت زمان فعلی پلیر">
+                                                    <HugeiconsIcon icon={ArrowDownToDotIcon} size={17} className="text-destructive"/>
+                                                </Button>
+                                                {timeNudgeButton("end", 1)}
+                                            </div>
+                                        </div>
+                                    </div>
                             </fieldset>
                             <div className="space-y-2 pt-4 mt-4 border-t text-left">
                                 {activeDraft?.sentences.map((line, index) =>
@@ -572,7 +683,10 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
                                 )}
                                 <Button
                                     type="button" variant="outline" size="sm"
-                                    onClick={() => updateDraft({...draftRef.current!, sentences: [...draftRef.current!.sentences, {en: "", fa: ""}]})}
+                                    onClick={() => updateDraft({
+                                        ...draftRef.current!,
+                                        sentences: [...draftRef.current!.sentences, {en: "", fa: ""}]
+                                    })}
                                 >
                                     <HugeiconsIcon icon={Add01Icon} size={16}/> افزودن جمله
                                 </Button>
@@ -588,7 +702,8 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
                         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
                             <div className="min-h-0 flex-1 overflow-auto">
                                 <table className="w-full table-fixed text-sm">
-                                    <thead className="sticky top-0 z-20 bg-muted/90 text-xs text-muted-foreground backdrop-blur">
+                                    <thead
+                                        className="sticky top-0 z-20 bg-muted/90 text-xs text-muted-foreground backdrop-blur">
                                     <tr>
                                         <th className="w-24 px-2 py-3 text-center font-medium">زمان شروع</th>
                                         <th className="w-24 px-2 py-3 text-center font-medium">زمان پایان</th>
@@ -620,18 +735,22 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
                                                 selectedId === phrase.id && "bg-brand-deep/10 hover:bg-brand-deep/10",
                                                 visiblePlayingId === phrase.id && "font-semibold"
                                             )}>
-                                            <td className="px-2 py-3 text-center font-mono text-xs tabular-nums" dir="ltr">{formatTime(phrase.startMs)}</td>
-                                            <td className="px-2 py-3 text-center font-mono text-xs tabular-nums" dir="ltr">{formatTime(phrase.endMs)}</td>
+                                            <td className="px-2 py-3 text-center font-mono text-xs tabular-nums"
+                                                dir="ltr">{formatTime(phrase.startMs)}</td>
+                                            <td className="px-2 py-3 text-center font-mono text-xs tabular-nums"
+                                                dir="ltr">{formatTime(phrase.endMs)}</td>
                                             <td className="px-4 py-3">
                                                 <div className="space-y-1">
                                                     {phrase.sentences.map((line, lineIndex) =>
                                                         <div
                                                             key={lineIndex} className="grid grid-cols-2 gap-4">
                                                             <span dir="ltr" className="truncate text-left">
-                                                            {line.en || <span className="text-muted-foreground">—</span>}
+                                                            {line.en ||
+                                                                <span className="text-muted-foreground">—</span>}
                                                             </span>
                                                             <span className="truncate">
-                                                              {line.fa || <span className="text-muted-foreground">—</span>}
+                                                              {line.fa ||
+                                                                  <span className="text-muted-foreground">—</span>}
                                                             </span>
                                                         </div>
                                                     )}
@@ -647,7 +766,8 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
                                                         aria-label="حذف عبارت"
                                                         title="حذف"
                                                         onClick={() => void remove(phrase)}>
-                                                        <HugeiconsIcon icon={Delete02Icon} size={17} className="text-destructive"/>
+                                                        <HugeiconsIcon icon={Delete02Icon} size={17}
+                                                                       className="text-destructive"/>
                                                     </Button>
                                                 </div>
 
