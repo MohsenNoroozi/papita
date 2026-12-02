@@ -50,6 +50,7 @@ export type SourceRow = {
     id: number
     title: string
     collectionId: number | null
+    collectionTitle: string | null
     wordCount: number
 }
 
@@ -57,15 +58,11 @@ export type CollectionOption = { id: number; title: string }
 
 const nf = new Intl.NumberFormat("fa-IR")
 
-function SortableSourceRow({
-                               source,
-                               rank,
-                               dragDisabled,
-                               onOpen,
-                           }: {
+function SortableSourceRow({source, rank, dragDisabled, onOpen, collectionTitle}: {
     source: SourceRow
     rank: number
     dragDisabled: boolean
+    collectionTitle: string
     onOpen: () => void
 }) {
     const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
@@ -102,15 +99,13 @@ function SortableSourceRow({
                     {source.title}
                 </Link>
             </TableCell>
+            <TableCell className="truncate text-muted-foreground">{collectionTitle}</TableCell>
             <TableCell className="w-36 text-center">{nf.format(source.wordCount)}</TableCell>
         </TableRow>
     )
 }
 
-export function SourcesTable({
-                                 sources,
-                                 collections,
-                             }: {
+export function SourcesTable({sources, collections}: {
     sources: SourceRow[]
     collections: CollectionOption[]
 }) {
@@ -118,10 +113,12 @@ export function SourcesTable({
     const dndId = useId() // جلوگیری از hydration mismatch در aria-describedby
     const [, startTransition] = useTransition()
 
-    // پیش‌فرض: آخرین مجموعه
-    const [collectionId, setCollectionId] = useState(String(collections.at(-1)?.id ?? ""))
+    // پیش‌فرض: نمایش همهٔ مجموعه‌ها
+    const [collectionId, setCollectionId] = useState("all")
     const [query, setQuery] = useState("")
     const [addOpen, setAddOpen] = useState(false)
+    const [page, setPage] = useState(1)
+    const pageSize = 10
 
     // نمایش آنی ترتیب جدید؛ بعد از پایان action، داده‌ی سرور (revalidate شده) جایگزین می‌شود
     // و اگر action شکست بخورد خودبه‌خود به ترتیب قبلی برمی‌گردد
@@ -131,7 +128,7 @@ export function SourcesTable({
     ])
 
     const inCollection = useMemo(
-        () => optimistic.filter((s) => String(s.collectionId) === collectionId),
+        () => collectionId === "all" ? optimistic : optimistic.filter((s) => String(s.collectionId) === collectionId),
         [optimistic, collectionId]
     )
 
@@ -142,8 +139,12 @@ export function SourcesTable({
         return q ? ranked.filter(({ source }) => source.title.toLowerCase().includes(q)) : ranked
     }, [inCollection, q])
 
+    const pageCount = Math.max(1, Math.ceil(rows.length / pageSize))
+    const currentPage = Math.min(page, pageCount)
+    const pagedRows = rows.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+
     // هنگام جستجو لیست ناقص است و جابه‌جایی معنی ندارد
-    const dragDisabled = q !== ""
+    const dragDisabled = q !== "" || collectionId === "all" || rows.length > pageSize
 
     const sensors = useSensors(
         useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -159,6 +160,7 @@ export function SourcesTable({
         const next = arrayMove(inCollection, from, to)
         startTransition(async () => {
             applyOrder(next)
+            if (collectionId === "all") return
             const res = await reorderSources(
                 Number(collectionId),
                 next.map((s) => s.id)
@@ -167,7 +169,7 @@ export function SourcesTable({
         })
     }
 
-    const collectionItems = collections.map((c) => ({ value: String(c.id), label: c.title }))
+    const collectionItems = [{ value: "all", label: "همه" }, ...collections.map((c) => ({ value: String(c.id), label: c.title }))]
 
     return (
         <div className="space-y-4">
@@ -183,7 +185,7 @@ export function SourcesTable({
                 <Select
                     items={collectionItems}
                     value={collectionId}
-                    onValueChange={(v) => setCollectionId(v ?? "")}
+                    onValueChange={(v) => { setCollectionId(v ?? "all"); setPage(1) }}
                 >
                     <SelectTrigger aria-label="مجموعه" className="w-full sm:w-64">
                         <SelectValue placeholder="انتخاب مجموعه" />
@@ -209,7 +211,7 @@ export function SourcesTable({
                         placeholder="جستجوی منبع..."
                         aria-label="جستجوی منبع"
                         value={query}
-                        onChange={(e) => setQuery(e.target.value)}
+                        onChange={(e) => { setQuery(e.target.value); setPage(1) }}
                         className="ps-10"
                     />
                 </div>
@@ -229,6 +231,7 @@ export function SourcesTable({
                                 <TableHead className="w-12 text-center"><span className="sr-only">جابه‌جایی</span></TableHead>
                                 <TableHead className="w-20 text-center">ردیف</TableHead>
                                 <TableHead>عنوان</TableHead>
+                                <TableHead className="w-44">مجموعه</TableHead>
                                 <TableHead className="w-36 text-center">تعداد کلمات</TableHead>
                             </TableRow>
                         </TableHeader>
@@ -236,21 +239,22 @@ export function SourcesTable({
                         <TableBody>
                             {rows.length === 0 ? (
                                 <TableRow>
-                                    <TableCell colSpan={4} className="h-24 text-center text-muted-foreground">
-                                        {q ? "منبعی با این جستجو پیدا نشد" : "این مجموعه هنوز منبعی ندارد"}
+                                    <TableCell colSpan={5} className="h-24 text-center text-muted-foreground">
+                                        {q ? "منبعی با این جستجو پیدا نشد" : "منبعی برای نمایش وجود ندارد"}
                                     </TableCell>
                                 </TableRow>
                             ) : (
                                 <SortableContext
-                                    items={rows.map(({ source }) => source.id)}
+                                    items={pagedRows.map(({ source }) => source.id)}
                                     strategy={verticalListSortingStrategy}
                                 >
-                                    {rows.map(({ source, rank }) => (
+                                    {pagedRows.map(({ source, rank }) => (
                                         <SortableSourceRow
                                             key={source.id}
                                             source={source}
                                             rank={rank}
                                             dragDisabled={dragDisabled}
+                                            collectionTitle={source.collectionTitle ?? "—"}
                                             onOpen={() => router.push(`/sources/${source.id}`)}
                                         />
                                     ))}
@@ -261,11 +265,19 @@ export function SourcesTable({
                 </DndContext>
             </div>
 
+            <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
+                <span>صفحه {nf.format(currentPage)} از {nf.format(pageCount)} ({nf.format(rows.length)} منبع)</span>
+                <div className="flex gap-2">
+                    <Button variant="outline" size="sm" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>قبلی</Button>
+                    <Button variant="outline" size="sm" disabled={currentPage >= pageCount} onClick={() => setPage(currentPage + 1)}>بعدی</Button>
+                </div>
+            </div>
+
             <AddSourceDialog
                 open={addOpen}
                 onOpenChange={setAddOpen}
                 collections={collections}
-                defaultCollectionId={collectionId}
+                defaultCollectionId={collectionId === "all" ? String(collections.at(-1)?.id ?? "") : collectionId}
             />
         </div>
     )

@@ -7,21 +7,32 @@ export default async function SourcesPage() {
     const [sourcesRes, collectionsRes] = await Promise.all([
         supabase
             .from("sources")
-            .select("id, title, collection_id, source_words(count)")
+            .select("id, title, collection_id, collections(title), source_words(count)")
             .eq("deleted", false)
             .eq("source_words.deleted", false)
             .order("position")
             .order("id"),
-        supabase.from("collections").select("id, title").eq("deleted", false).order("id"),
+        supabase
+            .from("collections")
+            .select("id, title")
+            .eq("deleted", false)
+            .order("id"),
     ])
 
     if (sourcesRes.error) throw new Error(sourcesRes.error.message)
     if (collectionsRes.error) throw new Error(collectionsRes.error.message)
 
-    const sources: SourceRow[] = sourcesRes.data.map((s) => ({
+    const sources: SourceRow[] = (sourcesRes.data as unknown as {
+        id: number
+        title: string
+        collection_id: number | null
+        collections: { title: string } | { title: string }[] | null
+        source_words: { count: number }[] | null
+    }[]).map((s) => ({
         id: s.id,
         title: s.title,
         collectionId: s.collection_id,
+        collectionTitle: Array.isArray(s.collections) ? s.collections[0]?.title ?? null : s.collections?.title ?? null,
         wordCount: s.source_words?.[0]?.count ?? 0,
     }))
 
