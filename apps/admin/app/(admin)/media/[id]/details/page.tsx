@@ -44,6 +44,7 @@ export default async function MediaDetailsPage({ params }: { params: Promise<{ i
             <MediaDetailsForm
                 media={{
                     id: media.id,
+                    sourceId: media.sourceId,
                     type: media.type,
                     title: media.title,
                     description: media.description,

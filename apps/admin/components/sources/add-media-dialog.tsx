@@ -51,7 +51,7 @@ export function AddMediaDialog({ sourceId }: { sourceId: number }) {
             }
             toast.success("مدیا اضافه شد")
             setOpen(false)
-            router.push(`/sources/${sourceId}/media/${res.id}`)
+            router.push(`/media/${res.id}`)
         })
     }
 

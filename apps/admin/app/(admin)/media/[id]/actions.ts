@@ -214,6 +214,44 @@ export async function removeMediaFile(mediaId: number): Promise<ActionResult> {
     return ok
 }
 
+export async function deleteMedia(mediaId: number): Promise<ActionResult> {
+    if (!isId(mediaId)) return fail(INVALID)
+
+    const auth = await requireAdmin()
+    if ("error" in auth) return fail(auth.error)
+    const { supabase } = auth
+
+    const { data: current } = await supabase
+        .from("media")
+        .select("source_id, storage_path, thumbnail_url")
+        .eq("id", mediaId)
+        .is("deleted_at", null)
+        .maybeSingle()
+    if (!current) return fail("مدیا پیدا نشد")
+
+    const { data, error } = await supabase
+        .from("media")
+        .update({ deleted_at: Date.now() })
+        .eq("id", mediaId)
+        .is("deleted_at", null)
+        .select("id")
+    if (error) return fail(GENERIC)
+    if (!data?.length) return fail("دسترسی لازم را ندارید")
+
+    await supabase
+        .from("phrases")
+        .update({ deleted_at: Date.now() })
+        .eq("media_id", mediaId)
+        .is("deleted_at", null)
+
+    await removeObject(current.storage_path, mediaId)
+    await removeObject(current.thumbnail_url, mediaId)
+
+    revalidatePath(`/sources/${current.source_id}/media`)
+    revalidatePath("/media")
+    return ok
+}
+
 // ------------------------------------------------------------
 // مشخصات
 // ------------------------------------------------------------
