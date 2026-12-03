@@ -120,6 +120,7 @@ create table phrases
     start_ms   bigint not null,                       -- شروع عبارت در مدیا (ms)
     end_ms     bigint not null,                       -- پایان عبارت در مدیا (ms)
     content    jsonb  not null,                       -- {version, sentences:[{id, position, text, translations:{fa}}]}
+    is_instruction boolean not null default false,
     created_at bigint not null default now_ms(),
     updated_at bigint not null default now_ms(),
     deleted_at bigint,
@@ -593,7 +594,7 @@ select jsonb_build_object(
                                   where updated_at > since_ms), '[]'::jsonb),
                'phrases', coalesce((select jsonb_agg(jsonb_build_object(
                 'id', id, 'mediaId', media_id, 'startMs', start_ms, 'endMs', end_ms,
-                'content', content,
+                'content', content, 'isInstruction', is_instruction,
                 'createdAt', created_at, 'updatedAt', updated_at, 'deletedAt', deleted_at))
                                     from phrases
                                     where updated_at > since_ms), '[]'::jsonb),

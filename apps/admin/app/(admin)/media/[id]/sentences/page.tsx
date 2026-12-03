@@ -9,6 +9,7 @@ type PhraseRecord = {
     id: number
     start_ms: number
     end_ms: number
+    is_instruction: boolean
     content: {
         version?: number
         sentences?: { id?: string; position?: number; text?: string; translations?: { fa?: string } }[]
@@ -26,7 +27,7 @@ export default async function MediaSentencesPage({ params }: { params: Promise<{
     const [{ data: phraseData, error: phraseError }, file] = await Promise.all([
         supabase
             .from("phrases")
-            .select("id, start_ms, end_ms, content")
+            .select("id, start_ms, end_ms, is_instruction, content")
             .eq("media_id", mediaId)
             .is("deleted_at", null)
             .order("start_ms", { ascending: true })
@@ -47,6 +48,7 @@ export default async function MediaSentencesPage({ params }: { params: Promise<{
         id: phrase.id,
         startMs: Number(phrase.start_ms),
         endMs: Number(phrase.end_ms),
+        isInstruction: phrase.is_instruction,
         sentences: (phrase.content?.sentences ?? [])
             .slice()
             .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))

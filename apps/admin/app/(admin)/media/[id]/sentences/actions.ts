@@ -12,6 +12,7 @@ import {
 export type PhraseInput = {
     startMs: number
     endMs: number
+    isInstruction: boolean
     sentences: { en: string; fa: string }[]
 }
 export type PhraseActionResult = { ok: true; id?: number } | { ok: false; error: string }
@@ -26,9 +27,9 @@ async function authenticatedClient() {
 }
 
 function validInput(input: PhraseInput) {
-
     return Number.isFinite(input.startMs) && input.startMs >= 0 &&
         Number.isFinite(input.endMs) && input.endMs > input.startMs &&
+        typeof input.isInstruction === "boolean" &&
         Array.isArray(input.sentences) && input.sentences.length > 0 &&
         input.sentences.every((line) => typeof line.en === "string" && typeof line.fa === "string")
     // && input.sentences.some((line) => line.en.trim() || line.fa.trim())
@@ -54,6 +55,7 @@ export async function createPhrase(mediaId: number, input: PhraseInput): Promise
         media_id: mediaId,
         start_ms: Math.round(input.startMs),
         end_ms: Math.round(input.endMs),
+        is_instruction: input.isInstruction,
         content: contentOf(input.sentences),
     }).select("id").single()
     if (error) return fail(error.code === "42501" ? "دسترسی لازم را ندارید" : "ذخیره عبارت انجام نشد")
@@ -67,6 +69,7 @@ export async function updatePhrase(phraseId: number, input: PhraseInput): Promis
     const { data, error } = await supabase.from("phrases").update({
         start_ms: Math.round(input.startMs),
         end_ms: Math.round(input.endMs),
+        is_instruction: input.isInstruction,
         content: contentOf(input.sentences),
     }).eq("id", phraseId).select("id")
     if (error) return fail(error.code === "42501" ? "دسترسی لازم را ندارید" : "ذخیره عبارت انجام نشد")
@@ -185,16 +188,14 @@ export async function importPhrases(mediaId: number, rows: ImportPhraseRowInput[
     let phrases: ImportedPhrase[] = []
     if (valid.length) {
         // یک insert = یک تراکنش؛ یا همه ثبت می‌شوند یا هیچ‌کدام
+        // is_instruction در دیتابیس پیش‌فرض false دارد
         const { data, error } = await supabase
             .from("phrases")
             .insert(valid)
-            .select("id, start_ms, end_ms, content")
+            .select("id, start_ms, end_ms, is_instruction, content")
         if (error) {
             if (error.code === "42501") return { ok: false, error: "دسترسی لازم را ندارید" }
             if (error.code === "23503") return { ok: false, error: "مدیا پیدا نشد" }
-            console.log('ERROR', error)
-            console.log('valid', valid)
-
             return { ok: false, error: "ایمپورت عبارت‌ها انجام نشد" }
         }
 
@@ -202,6 +203,7 @@ export async function importPhrases(mediaId: number, rows: ImportPhraseRowInput[
             id: p.id,
             startMs: Number(p.start_ms),
             endMs: Number(p.end_ms),
+            isInstruction: Boolean(p.is_instruction),
             sentences: (p.content as ReturnType<typeof contentOf>).sentences.map((s) => ({
                 en: s.text,
                 fa: s.translations.fa,

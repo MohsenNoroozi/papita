@@ -20,6 +20,7 @@ export function toPhrase(row) {
         id: row.id,
         startMs: row.start_ms,
         endMs: row.end_ms,
+        isInstruction: row.is_instruction,
         en: sentences.map((s) => s.text).filter(Boolean).join(' '),
         fa: sentences.map((s) => s.translations?.fa).filter(Boolean).join(' '),
     };
@@ -35,7 +36,7 @@ export async function fetchMediaBundle(mediaId) {
             .single(),
         supabase
             .from('phrases')
-            .select('id,start_ms,end_ms,content')
+            .select('id,start_ms,end_ms,content,is_instruction')
             .eq('media_id', mediaId)
             .is('deleted_at', null)
             .order('start_ms'),
