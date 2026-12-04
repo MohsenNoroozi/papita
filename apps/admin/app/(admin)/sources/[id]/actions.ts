@@ -179,6 +179,28 @@ export async function removeWord(sourceId: number, wordId: number): Promise<Acti
   return ok
 }
 
+export async function removeWordFromSource(sourceId: number, wordId: number): Promise<ActionResult> {
+  if (!Number.isInteger(sourceId) || sourceId <= 0 || !Number.isInteger(wordId) || wordId <= 0) {
+    return fail("درخواست نامعتبر است")
+  }
+  const supabase = await authed()
+  if (!supabase) return fail("لطفاً دوباره وارد شوید")
+
+  const { data, error } = await supabase
+    .from("source_words")
+    .update({ deleted: true })
+    .eq("source_id", sourceId)
+    .eq("word_id", wordId)
+    .eq("deleted", false)
+    .select("word_id")
+  if (error) return fail(mapError(error))
+  if (!data?.length) return fail("این واژه دیگر در منبع وجود ندارد")
+
+  refresh(sourceId)
+  revalidatePath("/words")
+  return ok
+}
+
 export type ImportResult = { ok: true; report: ImportReport } | { ok: false; error: string }
 
 const LEVEL_LABELS = ["A1", "A2", "B1", "B2", "C1", "C2"]
