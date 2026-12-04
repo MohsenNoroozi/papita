@@ -139,8 +139,8 @@ export function ImportPhrasesDialog({
             <DialogTrigger
                 render={
                     <Button type="button" variant="outline" dir="ltr">
+                        Import CSV
                         <HugeiconsIcon icon={Upload01Icon} size={18} aria-hidden="true" />
-                        CSV Import
                     </Button>
                 }
             />

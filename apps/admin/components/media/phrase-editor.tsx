@@ -29,7 +29,7 @@ import type {MediaType} from "@/lib/media"
 import type {ImportedPhrase} from "@/lib/import-phrases"
 
 type Sentence = { en: string; fa: string }
-type Phrase = { id: number; startMs: number; endMs: number; sentences: Sentence[] }
+type Phrase = { id: number; startMs: number; endMs: number; isInstruction: boolean; sentences: Sentence[] }
 type Draft = PhraseInput
 
 const formatTime = (ms: number) => {
@@ -80,6 +80,7 @@ function draftOf(phrase: Phrase): Draft {
     return {
         startMs: phrase.startMs,
         endMs: phrase.endMs,
+        isInstruction: phrase.isInstruction,
         sentences: phrase.sentences.length ? phrase.sentences.map((line) => ({...line})) : [{en: "", fa: ""}]
     }
 }
@@ -474,7 +475,7 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
                 return
             }
             const temporaryId = temporaryIdRef.current--
-            const phrase: Phrase = {id: temporaryId, startMs, endMs, sentences: [{en: "", fa: ""}]}
+            const phrase: Phrase = {id: temporaryId, startMs, endMs, isInstruction: false, sentences: [{en: "", fa: ""}]}
             setPhrases([phrase])
             selectPhrase(phrase)
             await persist(temporaryId, draftOf(phrase), true)
@@ -507,7 +508,7 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
         }
 
         const temporaryId = temporaryIdRef.current--
-        const phrase: Phrase = {id: temporaryId, startMs, endMs, sentences: [{en: "", fa: ""}]}
+        const phrase: Phrase = {id: temporaryId, startMs, endMs, isInstruction: false, sentences: [{en: "", fa: ""}]}
         setPhrases((current) => [...current, phrase].sort((a, b) => a.startMs - b.startMs || a.id - b.id))
         selectPhrase(phrase)
         await persist(temporaryId, draftOf(phrase), true)
@@ -713,6 +714,15 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
                                 </div>
                             </fieldset>
                             <div className="space-y-2 pt-4 mt-4 border-t text-left">
+                                <label className="flex items-center gap-2 text-sm" dir="rtl">
+                                    <input
+                                        type="checkbox"
+                                        checked={activeDraft?.isInstruction ?? false}
+                                        disabled={!activeDraft}
+                                        onChange={(event) => updateDraft({...draftRef.current!, isInstruction: event.target.checked})}
+                                    />
+                                    عبارت آموزشی است
+                                </label>
                                 {activeDraft?.sentences.map((line, index) =>
                                     <div key={index} className="flex items-center gap-2" dir="ltr">
                                         <Input

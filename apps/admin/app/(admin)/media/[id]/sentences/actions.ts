@@ -39,10 +39,9 @@ function contentOf(sentences: PhraseInput["sentences"]) {
     return {
         version: 1,
         sentences: sentences.map((line, index) => ({
-            id: `sentence-${index + 1}`,
-            position: index,
             text: line.en,
             translations: { fa: line.fa },
+            position: index,
         })),
     }
 }
