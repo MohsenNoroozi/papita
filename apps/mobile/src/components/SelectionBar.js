@@ -38,7 +38,7 @@ const styles = StyleSheet.create({
         shadowOffset: { width: 0, height: 3 },
     },
     text: { fontSize: 14, fontWeight: '700', color: colors.text },
-    actions: { flexDirection: 'row', gap: 18 },
+    actions: { flexDirection: 'row', gap: 14 },
     link: { fontSize: 14, fontWeight: '700', color: colors.primary },
     cancel: { color: colors.danger },
 });

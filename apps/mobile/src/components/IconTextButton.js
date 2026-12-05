@@ -14,6 +14,7 @@ export default function IconTextButton({
                                            disabled,
                                            filled,
                                            muted,
+                                           outline,
                                            accessibilityState,
                                            style,
                                        }) {
@@ -28,7 +29,7 @@ export default function IconTextButton({
             accessibilityState={accessibilityState}
             style={({ pressed }) => [
                 styles.base,
-                filled ? styles.filled : muted ? styles.muted : styles.soft,
+                filled ? styles.filled : outline ? styles.outline : muted ? styles.muted : styles.soft,
                 disabled && styles.disabled,
                 pressed && styles.pressed,
                 style,
@@ -54,6 +55,7 @@ const styles = StyleSheet.create({
     },
     soft: { backgroundColor: 'transparent' },
     filled: { backgroundColor: colors.primary },
+    outline: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.border },
     muted: { backgroundColor: 'transparent' },
     disabled: { opacity: 0.4 },
     pressed: { backgroundColor: colors.barPressed },

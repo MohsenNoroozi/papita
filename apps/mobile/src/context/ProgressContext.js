@@ -95,6 +95,21 @@ export function ProgressProvider({ children }) {
         [commit]
     );
 
+    // واژه‌هایی که کاربر می‌داند مستقیماً یادگرفته‌شده ثبت می‌شوند.
+    const markMastered = useCallback(
+        (ids) => {
+            const next = { ...ref.current };
+            const changed = [];
+            for (const id of ids) {
+                if (next[id]?.box === 6) continue;
+                next[id] = { box: 6, due: null };
+                changed.push(id);
+            }
+            if (changed.length > 0) commit(next, changed);
+        },
+        [commit]
+    );
+
     // انتقال کلمه‌ها به جعبه ۱ (کلمه‌هایی که از قبل در جعبه‌اند دست نمی‌خورند)
     const addToBox1 = useCallback(
         (ids) => {
@@ -234,6 +249,7 @@ export function ProgressProvider({ children }) {
                 getSeen,
                 setEntry,
                 addToBox1,
+                markMastered,
                 removeFromBoxes,
                 markSeen,
                 shiftDays,

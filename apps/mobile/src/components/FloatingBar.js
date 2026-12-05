@@ -16,7 +16,7 @@ export function useFloatingBarSpace(safeBottom = true) {
 }
 
 /**
- * items: [{ key, icon, label, onPress, onLongPress?, disabled?, filled?, muted?,
+ * items: [{ key, icon, label, onPress, onLongPress?, disabled?, filled?, muted?, outline?,
  *           accessibilityState?, render?(style) }]
  * آیتم اول سمت راست است (مثل Stepper). با render می‌توان دکمه سفارشی (مثل FillIconTextButton) گذاشت.
  * آخرین فرزند ستون صفحه باشد؛ safe-area و نوار خانه/منابع (useBarInset) را خودش لحاظ می‌کند.
@@ -48,6 +48,7 @@ export default function FloatingBar({ items, safeBottom = true, style }) {
                                 disabled={it.disabled}
                                 filled={it.filled}
                                 muted={it.muted}
+                                outline={it.outline}
                                 accessibilityState={it.accessibilityState}
                             />
                         )

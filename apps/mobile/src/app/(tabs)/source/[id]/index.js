@@ -18,6 +18,8 @@ import DeckSizeMenu from '@/components/DeckSizeMenu';
 import useSourceMedia from '@/hooks/useSourceMedia';
 import MediaRow from '@/components/media/MediaRow';
 import WordRow from '@/components/WordRow';
+import Notification from '@/components/Notification';
+import ConfirmDialog from '@/components/ConfirmDialog';
 
 const TABS = [
     { key: 'words', label: 'واژه‌ها' },
@@ -33,10 +35,12 @@ export default function SourceScreen() {
     const source = getSource(sourceId);
     const words = useMemo(() => getWordsOfSource(sourceId), [getWordsOfSource, sourceId]);
 
-    const { progress } = useProgress();
+    const { progress, markMastered } = useProgress();
     const { deckSize, setDeckSize, level } = useSettings();
     const [tab, setTab] = useState(0);
     const [menuOpen, setMenuOpen] = useState(false);
+    const [successMessage, setSuccessMessage] = useState('');
+    const [confirmKnown, setConfirmKnown] = useState(false);
 
     const header = useCollapsingHeader(TABS.length);
     const sel = useSelection();
@@ -140,6 +144,19 @@ export default function SourceScreen() {
         router.push(`/(review)/review?id=${source.id}${extra}`);
     };
 
+    const onMarkKnown = () => {
+        if (sel.count > 0) setConfirmKnown(true);
+    };
+
+    const onConfirmKnown = () => {
+        const ids = [...sel.selected];
+        setConfirmKnown(false);
+        if (ids.length === 0) return;
+        markMastered(ids);
+        clearSelection();
+        setSuccessMessage(`${ids.length} کلمه به فهرست واژه‌های یادگرفته‌شده منتقل شد`);
+    };
+
     const isWordsTab = tab === 0;
 
     return (
@@ -200,7 +217,7 @@ export default function SourceScreen() {
                         {
                             key: 'learn',
                             icon: 'sparkles',
-                            label: learnCount > 0 ? `یادگیری (${learnCount})` : 'یادگیری',
+                            label: !selecting && learnCount > 0 ? `یادگیری (${learnCount})` : 'یادگیری',
                             disabled: learnCount === 0,
                             onPress: onLearn,
                             onLongPress: onToggleMenu, // نگه‌داشتن = انتخاب تعداد کلمات دسته
@@ -208,10 +225,18 @@ export default function SourceScreen() {
                         {
                             key: 'review',
                             icon: 'repeat',
-                            label: reviewCount > 0 ? `مرور (${reviewCount})` : 'مرور',
+                            label: !selecting && reviewCount > 0 ? `مرور (${reviewCount})` : 'مرور',
                             disabled: reviewCount === 0,
                             onPress: onReview,
-                        }
+                        },
+                        {
+                            key: 'known',
+                            icon: 'checkmark-circle',
+                            label: 'بلدم',
+                            disabled: !selecting,
+                            muted: !selecting,
+                            onPress: onMarkKnown,
+                        },
                     ]}
                 />
             )}
@@ -219,6 +244,22 @@ export default function SourceScreen() {
             {isWordsTab && menuOpen && (
                 <DeckSizeMenu style={{ bottom: barSpace + 6 }} value={deckSize} onSelect={onChangeDeckSize} />
             )}
+
+            <Notification
+                message={successMessage}
+                status="success"
+                onHide={() => setSuccessMessage('')}
+            />
+
+            <ConfirmDialog
+                visible={confirmKnown}
+                title={`انتقال ${sel.count} کلمه به جعبه 5`}
+                message="آیا مطمئنی نیاز به یادگیری این کلمات نداری؟"
+                confirmText="بله"
+                cancelText="خیر"
+                onConfirm={onConfirmKnown}
+                onCancel={() => setConfirmKnown(false)}
+            />
         </View>
     );
 }

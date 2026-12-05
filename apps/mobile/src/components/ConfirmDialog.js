@@ -71,5 +71,5 @@ const styles = StyleSheet.create({
     },
     title: { fontSize: 19, fontWeight: '800', color: colors.text, textAlign: 'center', lineHeight: 28 },
     message: { fontSize: 15, color: colors.sub, textAlign: 'center', marginTop: 8 },
-    actions: { alignSelf: 'stretch', marginTop: 24, gap: 4 },
+    actions: { alignSelf: 'stretch', marginTop: 24, gap: 8 },
 });

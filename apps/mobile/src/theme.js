@@ -8,6 +8,8 @@ export const colors = {
     primarySoft: '#DBEAFE',
     success: '#16A34A',
     successSoft: '#DCFCE7',
+    warning: '#D97706',
+    info: '#0284C7',
     danger: '#DC2626',
     dangerSoft: '#FEE2E2',
     gold: '#F5B301',
