@@ -17,6 +17,8 @@ import StepResult from './StepResult';
 import SwipeCards from './SwipeCards';
 import { ModuleEmpty } from './shared';
 
+const LISTEN_TIMEOUT_MS = 6000; // اگر کاربر چیزی نگفت، بعد از این مدت گوش دادن قطع می‌شود
+
 const makeItem = (word) => ({ id: Math.random().toString(36).slice(2), word });
 
 // حروف کوچک، بدون علامت نگارشی، فاصله‌های اضافه حذف می‌شود
@@ -27,16 +29,18 @@ const norm = (s) =>
         .replace(/\s+/g, ' ')
         .trim();
 
-// یکی از حدس‌های تشخیص گفتار باید با کلمه یکی باشد.
+// یکی از حدس‌های تشخیص گفتار باید با کلمه (یا یکی از هم‌آواهای اختیاری آن) یکی باشد.
 // برای کلمه تک‌بخشی، اگر کلمه داخل جمله شنیده‌شده باشد هم قبول است (مثلاً "the fox")
-function isMatch(target, alternatives) {
-    const t = norm(target);
-    const multi = t.includes(' ');
+// extra: لیست اختیاری هم‌آواها برای کلمه‌های خیلی کوتاه (مثلاً word.alts = ['fick'])
+function isMatch(target, alternatives, extra = []) {
+    const targets = [target, ...(extra ?? [])].map(norm).filter(Boolean);
     return alternatives.some((alt) => {
         const a = norm(alt);
         if (!a) return false;
-        if (a === t) return true;
-        return !multi && a.split(' ').includes(t);
+        return targets.some((t) => {
+            if (a === t) return true;
+            return !t.includes(' ') && a.split(' ').includes(t);
+        });
     });
 }
 
@@ -57,11 +61,16 @@ export default function SpeakingModule({ words, saved, onSave, onComplete }) {
     // بازگشت: یک کارت بعد از آخرین جواب درست (یا صفحه پایانی)
     const [index, setIndex] = useState(() => Math.min(last.current + 1, items.length));
     const [status, setStatus] = useState('idle'); // idle | correct | wrong
-    const [listening, setListening] = useState(false);
+    const [listening, setListening] = useState(false); // درخواست شروع داده شد
+    const [ready, setReady] = useState(false); // میکروفون واقعاً شروع به ضبط کرده (audiostart)
     const [heard, setHeard] = useState(''); // آخرین چیزی که شنیده شد
     const [note, setNote] = useState(''); // پیام خطا / «چیزی نشنیدم»
     const gotFinal = useRef(false);
+    const handled = useRef(false); // نتیجه این دور گوش دادن قبلاً بررسی شده؟
+    const lastAlts = useRef([]); // آخرین حدس‌های شنیده‌شده (برای وقتی که final نمی‌رسد)
+    const permOk = useRef(false); // مجوز میکروفون قبلاً داده شده؟
     const timer = useRef(null);
+    const listenTimer = useRef(null);
     const cards = useRef(null);
 
     const total = items.length;
@@ -79,52 +88,143 @@ export default function SpeakingModule({ words, saved, onSave, onComplete }) {
 
     const markMissed = () => setMissed((m) => (m.includes(wid) ? m : [...m, wid]));
 
+    const clearListenTimer = () => {
+        clearTimeout(listenTimer.current);
+        listenTimer.current = null;
+    };
+
+    const abortRecognition = () => {
+        try {
+            ExpoSpeechRecognitionModule.abort();
+        } catch {}
+    };
+
+    // جواب درست: همین‌جا (حتی روی نتیجه‌ی interim) پذیرفته می‌شود و گوش دادن قطع می‌شود
+    const finishCorrect = (cur, i, n, sv) => {
+        handled.current = true;
+        gotFinal.current = true;
+        clearListenTimer();
+        abortRecognition();
+        const nextSolved = new Set(sv).add(cur.word.id);
+        last.current = i;
+        setSolved(nextSolved);
+        setStatus('correct');
+        setNote('');
+        setReady(false);
+        if (latest.current.autoSpeak) speak(cur.word.en);
+        timer.current = setTimeout(() => {
+            timer.current = null;
+            cards.current?.goTo(nextSolved.size === n ? n : i + 1);
+        }, 1100);
+    };
+
+    const finishWrong = (cur) => {
+        handled.current = true;
+        gotFinal.current = true;
+        clearListenTimer();
+        abortRecognition();
+        setReady(false);
+        setStatus('wrong');
+        setMissed((m) => (m.includes(cur.word.id) ? m : [...m, cur.word.id]));
+    };
+
     // ---------- رویدادهای تشخیص گفتار ----------
     useSpeechRecognitionEvent('start', () => setListening(true));
 
+    // میکروفون واقعاً شروع به ضبط کرد؛ از این لحظه کاربر باید صحبت کند
+    useSpeechRecognitionEvent('audiostart', () => {
+        setReady(true);
+        clearListenTimer();
+        listenTimer.current = setTimeout(() => {
+            listenTimer.current = null;
+            try {
+                ExpoSpeechRecognitionModule.stop();
+            } catch {}
+        }, LISTEN_TIMEOUT_MS);
+    });
+
     useSpeechRecognitionEvent('end', () => {
+        clearListenTimer();
         setListening(false);
-        if (!gotFinal.current && latest.current.idle) setNote('چیزی نشنیدم. دوباره امتحان کن');
+        setReady(false);
+
+        const { current: cur, idle: canAnswer, index: i, total: n, solved: sv } = latest.current;
+        if (!cur || !canAnswer || handled.current) return;
+
+        // پایان بدون نتیجه‌ی final: از آخرین حدس‌ها استفاده می‌کنیم
+        if (lastAlts.current.length > 0) {
+            if (isMatch(cur.word.en, lastAlts.current, cur.word.alts)) finishCorrect(cur, i, n, sv);
+            else finishWrong(cur);
+        } else if (!gotFinal.current) {
+            setNote('چیزی نشنیدم. دوباره امتحان کن');
+        }
     });
 
     useSpeechRecognitionEvent('error', (e) => {
+        clearListenTimer();
         setListening(false);
+        setReady(false);
         if (e.error === 'not-allowed') setNote('دسترسی به میکروفون یا تشخیص گفتار مجاز نیست');
         else if (e.error === 'no-speech') setNote('چیزی نشنیدم. دوباره امتحان کن');
         else if (e.error !== 'aborted') setNote('تشخیص گفتار انجام نشد. دوباره امتحان کن');
         gotFinal.current = true; // پیام «چیزی نشنیدم» روی پیام خطا نیاید
+        handled.current = true; // بعد از خطا، حدس‌های قبلی بررسی نشوند
     });
 
     useSpeechRecognitionEvent('result', (e) => {
         const alts = (e.results ?? []).map((r) => r.transcript).filter(Boolean);
         if (alts.length === 0) return;
+        lastAlts.current = alts;
         setHeard(alts[0]);
-        if (!e.isFinal) return;
 
-        gotFinal.current = true;
         const { current: cur, idle: canAnswer, index: i, total: n, solved: sv } = latest.current;
-        if (!cur || !canAnswer) return;
+        if (!cur || !canAnswer || handled.current) return;
 
-        if (isMatch(cur.word.en, alts)) {
-            const nextSolved = new Set(sv).add(cur.word.id);
-            last.current = i;
-            setSolved(nextSolved);
-            setStatus('correct');
-            setNote('');
-            if (latest.current.autoSpeak) speak(cur.word.en);
-            timer.current = setTimeout(() => {
-                timer.current = null;
-                cards.current?.goTo(nextSolved.size === n ? n : i + 1);
-            }, 1100);
-        } else {
-            setStatus('wrong');
-            setMissed((m) => (m.includes(cur.word.id) ? m : [...m, cur.word.id]));
+        if (isMatch(cur.word.en, alts, cur.word.alts)) {
+            finishCorrect(cur, i, n, sv); // نیازی به صبر برای final نیست
+        } else if (e.isFinal) {
+            finishWrong(cur);
         }
     });
+
+    const DEBUG = true; // بعد از پیدا کردن مشکل false کن
+    const [dbg, setDbg] = useState([]);
+    const t0 = useRef(0);
+
+    const log = (name, e) => {
+        if (!DEBUG) return;
+        let extra = '';
+        if (name === 'result') {
+            extra = `${e.isFinal ? 'FINAL' : 'interim'}: ${(e.results ?? []).map((r) => r.transcript).join(' | ')}`;
+        } else if (name === 'error') {
+            extra = `${e.error} ${e.message ?? ''}`;
+        }
+        setDbg((l) => [...l.slice(-14), `+${Date.now() - t0.current}ms ${name} ${extra}`]);
+    };
+
+    useSpeechRecognitionEvent('start', (e) => log('start', e));
+    useSpeechRecognitionEvent('audiostart', (e) => log('audiostart', e));
+    useSpeechRecognitionEvent('speechstart', (e) => log('speechstart', e));
+    useSpeechRecognitionEvent('speechend', (e) => log('speechend', e));
+    useSpeechRecognitionEvent('audioend', (e) => log('audioend', e));
+    useSpeechRecognitionEvent('end', (e) => log('end', e));
+    useSpeechRecognitionEvent('error', (e) => log('error', e));
+    useSpeechRecognitionEvent('result', (e) => log('result', e));
+
+    // مجوز میکروفون را یک بار از قبل بررسی می‌کنیم تا در هر بار شروع تأخیر نداشته باشیم
+    useEffect(() => {
+        if (!speechRecognitionSupported) return;
+        ExpoSpeechRecognitionModule.getPermissionsAsync()
+            .then((p) => {
+                permOk.current = !!p.granted;
+            })
+            .catch(() => {});
+    }, []);
 
     useEffect(
         () => () => {
             clearTimeout(timer.current);
+            clearTimeout(listenTimer.current);
             stopSpeaking();
             try {
                 ExpoSpeechRecognitionModule.abort();
@@ -148,10 +248,13 @@ export default function SpeakingModule({ words, saved, onSave, onComplete }) {
     const go = (i) => {
         clearTimeout(timer.current);
         timer.current = null;
-        try {
-            ExpoSpeechRecognitionModule.abort();
-        } catch {}
+        clearListenTimer();
+        // جلوی بررسی حدس‌های کارت قبلی روی کارت جدید را می‌گیرد (رویداد end بعد از abort می‌رسد)
+        handled.current = true;
+        lastAlts.current = [];
+        abortRecognition();
         setListening(false);
+        setReady(false);
         setHeard('');
         setNote('');
         setStatus('idle');
@@ -164,24 +267,42 @@ export default function SpeakingModule({ words, saved, onSave, onComplete }) {
             setNote('تشخیص گفتار در Expo Go کار نمی‌کند');
             return;
         }
-        const perm = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
-        if (!perm.granted) {
-            setNote('برای تلفظ باید دسترسی به میکروفون را مجاز کنی');
-            return;
+        if (!permOk.current) {
+            const perm = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+            if (!perm.granted) {
+                setNote('برای تلفظ باید دسترسی به میکروفون را مجاز کنی');
+                return;
+            }
+            permOk.current = true;
         }
         stopSpeaking(); // صدای خود برنامه با میکروفون قاطی نشود
+        handled.current = false;
+        lastAlts.current = [];
         gotFinal.current = false;
         setHeard('');
         setNote('');
+        setReady(false);
+        t0.current = Date.now();
+        setDbg([]);
         ExpoSpeechRecognitionModule.start({
             lang: 'en-US',
             interimResults: true,
-            maxAlternatives: 5,
-            continuous: false,
+            maxAlternatives: 10,
+            continuous: true, // اندروید ۱۳+؛ برای کلمه‌های کوتاه قطع زودهنگام را کم می‌کند
+            contextualStrings: [current.word.en], // موتور را به سمت همین کلمه سوگیری می‌دهد
+            androidIntentOptions: {
+                EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS: 3000,
+                EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS: 1500,
+                EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS: 1500,
+            },
         });
     };
 
-    const stopListening = () => ExpoSpeechRecognitionModule.stop();
+    const stopListening = () => {
+        try {
+            ExpoSpeechRecognitionModule.stop();
+        } catch {}
+    };
 
     const toggleMic = () => (listening ? stopListening() : startListening());
 
@@ -249,7 +370,9 @@ export default function SpeakingModule({ words, saved, onSave, onComplete }) {
                             {!speechRecognitionSupported
                                 ? 'تلفظ در Expo Go کار نمی‌کند (فقط در نسخه build)'
                                 : listening
-                                    ? 'در حال گوش دادن...'
+                                    ? ready
+                                        ? 'بگو...'
+                                        : 'کمی صبر کن...'
                                     : 'روی میکروفون بزن و بگو'}
                         </Text>
                     )}
@@ -300,6 +423,13 @@ export default function SpeakingModule({ words, saved, onSave, onComplete }) {
                     {content}
                 </SwipeCards>
             </ScrollView>
+            {DEBUG ? (
+                <View style={{ padding: 8, backgroundColor: '#000000cc' }}>
+                    <Text style={{ fontSize: 11, color: '#0f0', textAlign: 'left', writingDirection: 'ltr' }}>
+                        {dbg.join('\n')}
+                    </Text>
+                </View>
+            ) : null}
         </View>
     );
 }
