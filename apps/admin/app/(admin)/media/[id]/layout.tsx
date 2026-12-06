@@ -55,7 +55,7 @@ export default async function MediaLayout({ children, params }: Props & { childr
                         </BreadcrumbItem>
                         <BreadcrumbSeparator />
                         <BreadcrumbItem>
-                            <BreadcrumbLink render={<Link href={`/sources/${media.sourceId}`} />}>{media.sourceTitle?.trim() || `منبع ${new Intl.NumberFormat("fa-IR").format(media.sourceId)}`}</BreadcrumbLink>
+                            <BreadcrumbLink render={<Link href={`/sources/${media.sourceId}/media`} />}>{media.sourceTitle?.trim() || `منبع ${new Intl.NumberFormat("fa-IR").format(media.sourceId)}`}</BreadcrumbLink>
                         </BreadcrumbItem>
                         <BreadcrumbSeparator />
                         <BreadcrumbItem>
@@ -76,12 +76,10 @@ export default async function MediaLayout({ children, params }: Props & { childr
                         <span className="sr-only">{MEDIA_TYPE_LABEL[media.type]}</span>
                     </div>
                     <div className="space-y-1">
-                        <h2 dir="auto" className="text-3xl leading-tight font-black">
-                            {label}
-                        </h2>
+                        <h2 dir="auto" className="text-3xl leading-tight font-black">{label}</h2>
                         {media.sourceTitle && (
                             <Link
-                                href={`/sources/${media.sourceId}`}
+                                href={`/sources/${media.sourceId}/media`}
                                 className="inline-flex items-center gap-1 text-sm text-brand-deep hover:underline"
                             >
                                 {media.sourceTitle}
@@ -90,7 +88,6 @@ export default async function MediaLayout({ children, params }: Props & { childr
                         )}
                     </div>
                 </div>
-
                 <div className="mx-6">
                     <MediaTabs mediaId={media.id} />
                 </div>
