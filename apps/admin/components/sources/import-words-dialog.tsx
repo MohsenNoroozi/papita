@@ -29,6 +29,7 @@ const HEADER_MAP: Record<string, keyof Omit<ImportRowInput, "row">> = {
     example: "example",
     examplefa: "exampleFa",
     sense: "sense",
+    mediaids: "mediaIds",
 }
 const REQUIRED = ["en", "fa", "level"] as const
 const normHeader = (h: string) => h.replace(/^\uFEFF/, "").trim().toLowerCase().replace(/[\s_-]/g, "")
@@ -126,7 +127,7 @@ export function ImportWordsDialog({ sourceId }: { sourceId: number }) {
                     <DialogTitle>ایمپورت واژه‌ها</DialogTitle>
                     <DialogDescription>
                         فایل CSV با کدگذاری UTF-8. ستون‌های الزامی: <span dir="ltr">en, fa, level</span>؛ اختیاری:{" "}
-                        <span dir="ltr">example, exampleFa, sense</span>. سطح می‌تواند A1 تا C2 یا ۱ تا ۶ باشد. واژه‌ای که
+                        <span dir="ltr">example, exampleFa, sense, media_ids</span>. مقادیر media_ids را با ; جدا کنید؛ هر مقدار می‌تواند عنوان یا شناسهٔ مدیا باشد. سطح می‌تواند A1 تا C2 یا ۱ تا ۶ باشد. واژه‌ای که
                         از قبل در این منبع باشد نادیده گرفته می‌شود.
                     </DialogDescription>
                 </DialogHeader>

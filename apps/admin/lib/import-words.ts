@@ -8,6 +8,7 @@ export type ImportRowInput = {
     sense?: string
     example?: string
     exampleFa?: string
+    mediaIds?: string
 }
 
 export type ImportReport = {

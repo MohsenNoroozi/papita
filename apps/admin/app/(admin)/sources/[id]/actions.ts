@@ -240,6 +240,7 @@ export async function importWords(sourceId: number, rows: ImportRowInput[]): Pro
         sense: cell(r.sense),
         example: cell(r.example),
         example_fa: cell(r.exampleFa),
+        media_ids: cell(r.mediaIds),
       })
     }
   }
