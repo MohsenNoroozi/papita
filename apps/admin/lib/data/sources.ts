@@ -134,15 +134,19 @@ export async function getSourceMedia(sourceId: number): Promise<MediaItem[]> {
   const supabase = await createClient()
   const { data, error } = await supabase
       .from("media")
-      .select(MEDIA_COLUMNS)
+      .select(`${MEDIA_COLUMNS}, active_phrases:phrases(count)`)
       .eq("source_id", sourceId)
       .is("deleted_at", null)
-      .is("phrases.deleted_at", null)
+      .is("active_phrases.deleted_at", null)
       .order("position")
       .order("id")
 
-  if (error || !data) return []
-  return (data as unknown as MediaRaw[]).map(toMedia)
+  if (error) throw new Error(`دریافت مدیاهای منبع ${sourceId} ناموفق بود: ${error.message}`)
+  return ((data ?? []) as unknown as (MediaRaw & { active_phrases: { count: number }[] | null })[])
+      .map((row) => ({
+          ...toMedia(row),
+          phraseCount: row.active_phrases?.[0]?.count ?? 0,
+      }))
 }
 
 export const getMedia = cache(async (sourceId: number, mediaId: number): Promise<MediaItem | null> => {

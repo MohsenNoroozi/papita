@@ -27,7 +27,7 @@ create table sources
 (
     id            bigint primary key generated always as identity,
     title         text        not null,
-    collection_id bigint references collections (id),
+    collection_id bigint references collections (id) on delete set null on update cascade,
     position      int         not null default 0,
     deleted       boolean     not null default false,
     created_at    timestamptz not null default now(),
@@ -53,8 +53,8 @@ create unique index words_en_sense_uq
 
 create table source_words
 (
-    source_id  bigint      not null references sources (id),
-    word_id    bigint      not null references words (id),
+    source_id  bigint      not null references sources (id) on delete cascade on update cascade,
+    word_id    bigint      not null references words (id) on delete cascade on update cascade,
     position   int         not null default 0,
     example    text,
     example_fa text,
@@ -81,7 +81,8 @@ create index source_words_word_idx on source_words (word_id);
 
 -- زمان فعلی بر حسب میلی‌ثانیه از epoch
 create function now_ms() returns bigint
-    language sql volatile as
+    language sql
+    volatile as
 $$
 select (extract(epoch from clock_timestamp()) * 1000)::bigint
 $$;
@@ -98,16 +99,16 @@ $$;
 create table media
 (
     id            bigint primary key generated always as identity,
-    source_id     bigint      not null references sources (id),
-    type          text        not null default 'video',
-    title         text        not null,
+    source_id     bigint not null references sources (id) on delete cascade on update cascade,
+    type          text   not null default 'video',
+    title         text   not null,
     description   text,
     storage_path  text,
     thumbnail_url text,
-    position      int         not null default 0,
-    created_at    bigint      not null default now_ms(),
-    updated_at    bigint      not null default now_ms(),
-    deleted_at    bigint,                             -- null = حذف نشده
+    position      int    not null default 0,
+    created_at    bigint not null default now_ms(),
+    updated_at    bigint not null default now_ms(),
+    deleted_at    bigint, -- null = حذف نشده
     constraint media_type_check check (type in ('audio', 'video')),
     constraint media_position_check check (position >= 0),
     constraint media_storage_path_not_blank check (btrim(storage_path) <> '')
@@ -115,15 +116,15 @@ create table media
 
 create table phrases
 (
-    id         bigint primary key generated always as identity,
-    media_id   bigint not null references media (id),
-    start_ms   bigint not null,                       -- شروع عبارت در مدیا (ms)
-    end_ms     bigint not null,                       -- پایان عبارت در مدیا (ms)
-    content    jsonb  not null,                       -- {version, sentences:[{id, position, text, translations:{fa}}]}
+    id             bigint primary key generated always as identity,
+    media_id       bigint  not null references media (id) on delete cascade on update cascade,
+    start_ms       bigint  not null, -- شروع عبارت در مدیا (ms)
+    end_ms         bigint  not null, -- پایان عبارت در مدیا (ms)
+    content        jsonb   not null, -- {version, sentences:[{id, position, text, translations:{fa}}]}
     is_instruction boolean not null default false,
-    created_at bigint not null default now_ms(),
-    updated_at bigint not null default now_ms(),
-    deleted_at bigint,
+    created_at     bigint  not null default now_ms(),
+    updated_at     bigint  not null default now_ms(),
+    deleted_at     bigint,
     constraint phrases_start_check check (start_ms >= 0),
     constraint phrases_range_check check (end_ms > start_ms),
     constraint phrases_content_check check (
@@ -134,10 +135,22 @@ create table phrases
         )
 );
 
+-- ارتباط چندبه‌چند مدیا و واژه‌های منبع آن
+create table media_words
+(
+    media_id   bigint not null references media (id) on delete cascade on update cascade,
+    word_id    bigint not null references words (id) on delete cascade on update cascade,
+    created_at bigint not null default now_ms(),
+    updated_at bigint not null default now_ms(),
+    primary key (media_id, word_id)
+);
+
 create index media_source_idx on media (source_id, position) where deleted_at is null;
 create index media_updated_idx on media (updated_at);
 create index phrases_media_idx on phrases (media_id, start_ms) where deleted_at is null;
 create index phrases_updated_idx on phrases (updated_at);
+create index media_words_word_idx on media_words (word_id);
+create index media_words_updated_idx on media_words (updated_at);
 
 
 -- ------------------------------------------------------------
@@ -145,7 +158,7 @@ create index phrases_updated_idx on phrases (updated_at);
 -- ------------------------------------------------------------
 create table profiles
 (
-    id         uuid primary key references auth.users (id) on delete cascade,
+    id         uuid primary key references auth.users (id) on delete cascade on update cascade,
     fullname   text        not null,
     email      text        not null,
     phone      text,
@@ -164,8 +177,8 @@ create index profiles_created_idx on profiles (created_at);
 
 create table user_progress
 (
-    user_id           uuid        not null references auth.users (id) on delete cascade,
-    word_id           bigint      not null references words (id),
+    user_id           uuid        not null references auth.users (id) on delete cascade on update cascade,
+    word_id           bigint      not null references words (id) on delete cascade on update cascade,
     box               smallint,                           -- برای ردیف حذف‌شده null است
     due               timestamptz,                        -- null = کاملاً یادگرفته
     client_updated_ms bigint      not null,               -- زمان آخرین تغییر در کلاینت (ms)، برای last-write-wins
@@ -289,21 +302,36 @@ create trigger t_phrases
     on phrases
     for each row
 execute function set_updated_at_ms();
+create trigger t_media_words
+    before update
+    on media_words
+    for each row
+execute function set_updated_at_ms();
 
 -- ------------------------------------------------------------
 -- امنیت
 -- ------------------------------------------------------------
-alter table collections enable row level security;
-alter table sources enable row level security;
-alter table words enable row level security;
-alter table source_words enable row level security;
-alter table profiles enable row level security;
-alter table user_progress enable row level security;
-alter table media enable row level security;
-alter table phrases enable row level security;
+alter table collections
+    enable row level security;
+alter table sources
+    enable row level security;
+alter table words
+    enable row level security;
+alter table source_words
+    enable row level security;
+alter table profiles
+    enable row level security;
+alter table user_progress
+    enable row level security;
+alter table media
+    enable row level security;
+alter table phrases
+    enable row level security;
+alter table media_words
+    enable row level security;
 
 -- کاربر بدون ورود (anon) هیچ دسترسی مستقیمی به جدول‌ها ندارد
-revoke all on collections, sources, words, source_words, profiles, user_progress, media, phrases from anon;
+revoke all on collections, sources, words, source_words, profiles, user_progress, media, phrases, media_words from anon;
 
 create function is_admin() returns boolean
     language sql
@@ -319,6 +347,7 @@ create policy read_authenticated on words for select to authenticated using (tru
 create policy read_authenticated on source_words for select to authenticated using (true);
 create policy read_authenticated on media for select to authenticated using (true);
 create policy read_authenticated on phrases for select to authenticated using (true);
+create policy read_authenticated on media_words for select to authenticated using (true);
 
 create policy admin_write on collections for all to authenticated using (is_admin()) with check (is_admin());
 create policy admin_write on sources for all to authenticated using (is_admin()) with check (is_admin());
@@ -326,6 +355,7 @@ create policy admin_write on words for all to authenticated using (is_admin()) w
 create policy admin_write on source_words for all to authenticated using (is_admin()) with check (is_admin());
 create policy admin_write on media for all to authenticated using (is_admin()) with check (is_admin());
 create policy admin_write on phrases for all to authenticated using (is_admin()) with check (is_admin());
+create policy admin_write on media_words for all to authenticated using (is_admin()) with check (is_admin());
 
 -- داده کاربر: هر کس فقط مال خودش
 create policy own on profiles for all to authenticated using (id = auth.uid()) with check (id = auth.uid());
@@ -383,7 +413,8 @@ select jsonb_build_object(
                 'id', id, 'title', title,
                 'updatedAt', updated_at,
                 'deletedAt', case when deleted then updated_at end))
-                                        from collections where updated_at > since), '[]'::jsonb),
+                                        from collections
+                                        where updated_at > since), '[]'::jsonb),
                'sources', coalesce((select jsonb_agg(jsonb_build_object(
                 'id', id, 'title', title, 'collectionId', collection_id, 'position', position,
                 'updatedAt', updated_at,
@@ -454,56 +485,79 @@ $$;
 create function add_source_word(
     p_source_id bigint, p_en text, p_fa text, p_level smallint,
     p_sense text, p_example text, p_example_fa text
-) returns bigint language plpgsql security invoker as $$
+) returns bigint
+    language plpgsql
+    security invoker as
+$$
 declare
     v_word_id bigint;
-    v_pos int;
+    v_pos     int;
 begin
     if not is_admin() then
         raise exception 'forbidden' using errcode = '42501';
     end if;
 
-    select id into v_word_id from words
-    where not deleted and lower(en) = lower(p_en) and coalesce(sense, '') = coalesce(p_sense, '');
+    select id
+    into v_word_id
+    from words
+    where not deleted
+      and lower(en) = lower(p_en)
+      and coalesce(sense, '') = coalesce(p_sense, '');
 
     if v_word_id is null then
         insert into words (en, sense, fa, level)
-        values (p_en, p_sense, p_fa, p_level) returning id into v_word_id;
-    elsif exists (select 1 from source_words
-                  where source_id = p_source_id and word_id = v_word_id and not deleted) then
+        values (p_en, p_sense, p_fa, p_level)
+        returning id into v_word_id;
+    elsif exists (select 1
+                  from source_words
+                  where source_id = p_source_id
+                    and word_id = v_word_id
+                    and not deleted) then
         raise exception 'word already in source' using errcode = '23505';
     end if;
 
-    select coalesce(max(position), 0) + 1 into v_pos
-    from source_words where source_id = p_source_id and not deleted;
+    select coalesce(max(position), 0) + 1
+    into v_pos
+    from source_words
+    where source_id = p_source_id
+      and not deleted;
 
     insert into source_words (source_id, word_id, position, example, example_fa)
     values (p_source_id, v_word_id, v_pos, p_example, p_example_fa)
     on conflict (source_id, word_id) do update
-        set deleted = false, position = excluded.position,
-            example = excluded.example, example_fa = excluded.example_fa;
+        set deleted    = false,
+            position   = excluded.position,
+            example    = excluded.example,
+            example_fa = excluded.example_fa;
 
     return v_word_id;
-end $$;
+end
+$$;
 
 -- حذف نرم منبع + واژه‌ها و مدیای داخل آن (خودِ واژه‌ها حذف نمی‌شوند؛ ممکن است در منبع دیگری باشند)
 create function delete_source(p_id bigint) returns void
-    language plpgsql security invoker as $$
+    language plpgsql
+    security invoker as
+$$
 begin
     if not is_admin() then
         raise exception 'forbidden' using errcode = '42501';
     end if;
     update source_words set deleted = true where source_id = p_id and not deleted;
     update sources set deleted = true where id = p_id and not deleted;
-    update phrases set deleted_at = now_ms()
+    update phrases
+    set deleted_at = now_ms()
     where deleted_at is null
       and media_id in (select id from media where source_id = p_id and deleted_at is null);
     update media set deleted_at = now_ms() where source_id = p_id and deleted_at is null;
-end $$;
+end
+$$;
 
 -- ترتیب منابع یک مجموعه؛ p_ids به ترتیب نمایش
 create function reorder_sources(p_collection_id bigint, p_ids bigint[]) returns void
-    language plpgsql security invoker as $$
+    language plpgsql
+    security invoker as
+$$
 begin
     if not is_admin() then
         raise exception 'forbidden' using errcode = '42501';
@@ -512,13 +566,17 @@ begin
     update sources s
     set position = o.ord::int
     from unnest(p_ids) with ordinality as o(id, ord)
-    where s.id = o.id and s.collection_id = p_collection_id;
-end $$;
+    where s.id = o.id
+      and s.collection_id = p_collection_id;
+end
+$$;
 
 -- ایمپورت دسته‌ای واژه‌ها به یک منبع (اتمیک)
 -- p_rows: [{en, fa, level, sense, example, example_fa}, ...] که قبلاً اعتبارسنجی شده‌اند
 create function import_source_words(p_source_id bigint, p_rows jsonb) returns jsonb
-    language plpgsql security invoker as $$
+    language plpgsql
+    security invoker as
+$$
 declare
     r          jsonb;
     v_word_id  bigint;
@@ -535,8 +593,11 @@ begin
         raise exception 'source not found' using errcode = 'P0002';
     end if;
 
-    select coalesce(max(position), 0) into v_pos
-    from source_words where source_id = p_source_id and not deleted;
+    select coalesce(max(position), 0)
+    into v_pos
+    from source_words
+    where source_id = p_source_id
+      and not deleted;
 
     for r in select * from jsonb_array_elements(p_rows)
         loop
@@ -545,7 +606,8 @@ begin
                        from source_words sw
                                 join words w on w.id = sw.word_id
                        where sw.source_id = p_source_id
-                         and not sw.deleted and not w.deleted
+                         and not sw.deleted
+                         and not w.deleted
                          and lower(w.en) = lower(r ->> 'en')) then
                 v_skipped := v_skipped + 1;
                 continue;
@@ -553,7 +615,9 @@ begin
 
             v_sense := nullif(r ->> 'sense', '');
 
-            select id into v_word_id from words
+            select id
+            into v_word_id
+            from words
             where not deleted
               and lower(en) = lower(r ->> 'en')
               and coalesce(sense, '') = coalesce(v_sense, '');
@@ -569,14 +633,17 @@ begin
             values (p_source_id, v_word_id, v_pos,
                     nullif(r ->> 'example', ''), nullif(r ->> 'example_fa', ''))
             on conflict (source_id, word_id) do update
-                set deleted = false, position = excluded.position,
-                    example = excluded.example, example_fa = excluded.example_fa;
+                set deleted    = false,
+                    position   = excluded.position,
+                    example    = excluded.example,
+                    example_fa = excluded.example_fa;
 
             v_imported := v_imported + 1;
         end loop;
 
     return jsonb_build_object('imported', v_imported, 'skipped', v_skipped);
-end $$;
+end
+$$;
 
 -- تغییرات مدیا و عبارت‌ها از زمان since_ms (میلی‌ثانیه) به بعد؛ ردیف‌های حذف‌شده با deletedAt می‌آیند
 create function media_changes(since_ms bigint)
@@ -603,6 +670,113 @@ select jsonb_build_object(
        );
 $$;
 
+create or replace function list_admin_words(
+    p_page integer default 1,
+    p_page_size integer default 50,
+    p_sort text default 'en',
+    p_direction text default 'asc',
+    p_query text default null,
+    p_level smallint default null,
+    p_source_id bigint default null
+)
+    returns jsonb
+    language plpgsql
+    stable security invoker set search_path = public as
+$$
+declare
+    v_page      integer := greatest(coalesce(p_page, 1), 1);
+    v_page_size integer := case when p_page_size in (25, 50, 100, 200) then p_page_size else 50 end;
+    v_sort      text    := case when p_sort in ('en', 'fa', 'sense', 'level', 'sourceCount') then p_sort else 'en' end;
+    v_direction text    := case when lower(p_direction) = 'desc' then 'desc' else 'asc' end;
+    v_query     text    := nullif(btrim(p_query), '');
+    v_total     bigint;
+    v_rows      jsonb;
+    v_sources   jsonb;
+begin
+    select count(*)
+    into v_total
+    from words w
+    where not w.deleted
+      and (p_level is null or w.level = p_level)
+      and (p_source_id is null or exists (select 1
+                                          from source_words sw
+                                                   join sources s on s.id = sw.source_id and not s.deleted
+                                          where sw.word_id = w.id
+                                            and sw.source_id = p_source_id
+                                            and not sw.deleted))
+      and (v_query is null or w.en ilike '%' || v_query || '%'
+        or w.fa ilike '%' || v_query || '%' or coalesce(w.sense, '') ilike '%' || v_query || '%');
+
+    select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'title', s.title)
+                              order by c.title nulls last, s.title, s.id), '[]'::jsonb)
+    into v_sources
+    from sources s
+             left join collections c on c.id = s.collection_id and not c.deleted
+    where not s.deleted;
+
+    select coalesce(jsonb_agg(row_data), '[]'::jsonb)
+    into v_rows
+    from (select jsonb_build_object('id', w.id, 'en', w.en, 'fa', w.fa, 'sense', w.sense, 'level', w.level,
+                                    'source_count', coalesce(src.source_count, 0), 'sources',
+                                    coalesce(src.sources, '[]'::jsonb)) as row_data
+          from words w
+                   left join lateral (
+              select count(*)::integer                                     as source_count,
+                     jsonb_agg(jsonb_build_object('id', s.id, 'title', s.title, 'collectionTitle', c.title,
+                                                  'example', sw.example, 'exampleFa', sw.example_fa)
+                               order by c.title nulls last, s.title, s.id) as sources
+              from source_words sw
+                       join sources s on s.id = sw.source_id and not s.deleted
+                       left join collections c on c.id = s.collection_id and not c.deleted
+              where sw.word_id = w.id
+                and not sw.deleted
+              ) src on true
+          where not w.deleted
+            and (p_level is null or w.level = p_level)
+            and (p_source_id is null or exists (select 1
+                                                from source_words sw
+                                                         join sources s on s.id = sw.source_id and not s.deleted
+                                                where sw.word_id = w.id
+                                                  and sw.source_id = p_source_id
+                                                  and not sw.deleted))
+            and (v_query is null or w.en ilike '%' || v_query || '%'
+              or w.fa ilike '%' || v_query || '%' or coalesce(w.sense, '') ilike '%' || v_query || '%')
+          order by case when v_sort = 'en' and v_direction = 'asc' then w.en end nulls last,
+                   case when v_sort = 'en' and v_direction = 'desc' then w.en end desc nulls last,
+                   case when v_sort = 'fa' and v_direction = 'asc' then w.fa end nulls last,
+                   case when v_sort = 'fa' and v_direction = 'desc' then w.fa end
+                                                                                  desc nulls last,
+                   case when v_sort = 'sense' and v_direction = 'asc' then w.sense end nulls last,
+                   case when v_sort = 'sense' and v_direction = 'desc' then w.sense end
+                                                                                  desc nulls last,
+                   case when v_sort = 'level' and v_direction = 'asc' then w.level end nulls last,
+                   case when v_sort = 'level' and v_direction = 'desc' then w.level end
+                                                                                  desc nulls last,
+                   case when v_sort = 'sourceCount' and v_direction = 'asc' then coalesce(src.source_count, 0) end,
+                   case when v_sort = 'sourceCount' and v_direction = 'desc' then coalesce(src.source_count, 0) end
+                                                                                  desc,
+                   w.en collate "C", w.id
+          limit v_page_size offset (v_page - 1) * v_page_size) page_rows;
+    return jsonb_build_object('total', v_total, 'page', v_page, 'page_size', v_page_size, 'rows', v_rows, 'sources',
+                              v_sources);
+end;
+$$;
+
+create or replace function delete_word_completely(p_id bigint)
+    returns void
+    language plpgsql
+    security invoker set search_path = public as
+$$
+begin
+    if not exists (select 1 from words where id = p_id) then
+        raise exception 'word not found' using errcode = 'P0002';
+    end if;
+    delete from user_progress where word_id = p_id;
+    delete from source_words where word_id = p_id;
+    delete from words where id = p_id;
+end;
+$$;
+
 revoke all on function catalog_changes(timestamptz) from public, anon;
 revoke all on function sync_progress(jsonb, timestamptz) from public, anon;
 grant execute on function catalog_changes(timestamptz) to authenticated;
@@ -621,3 +795,8 @@ grant execute on function import_source_words(bigint, jsonb) to authenticated;
 
 revoke all on function media_changes(bigint) from public, anon;
 grant execute on function media_changes(bigint) to authenticated;
+
+revoke all on function list_admin_words(integer, integer, text, text, text, smallint, bigint) from public, anon;
+grant execute on function list_admin_words(integer, integer, text, text, text, smallint, bigint) to authenticated;
+revoke all on function delete_word_completely(bigint) from public, anon;
+grant execute on function delete_word_completely(bigint) to authenticated;

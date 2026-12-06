@@ -5,12 +5,13 @@ import { useSelectedLayoutSegment } from "next/navigation"
 import { cn } from "@/lib/utils"
 
 const TABS = [
+    { segment: "words", label: "واژه‌ها" },
     { segment: "sentences", label: "جملات" },
     { segment: "details", label: "مشخصات" },
 ] as const
 
 export function MediaTabs({ mediaId }: { mediaId: number }) {
-    // segment فعال زیر layout مدیا: "sentences" | "details"
+    // segment فعال زیر layout مدیا
     const active = useSelectedLayoutSegment()
 
     return (
