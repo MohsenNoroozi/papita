@@ -181,8 +181,12 @@ export default function MediaScreen() {
                         </>
                     ) : (
                         <>
-                            <Text style={styles.msg}>برای دریافت این مدیا، بار اول باید به اینترنت وصل باشی</Text>
-                            <Button title="تلاش دوباره" onPress={reload} style={styles.btn} />
+                            <Text style={styles.msg}>
+                                {status === 'missing'
+                                    ? 'این مدیا در دسترس نیست'
+                                    : 'برای دریافت این مدیا، بار اول باید به اینترنت وصل باشی'}
+                            </Text>
+                            {status !== 'missing' && <Button title="تلاش دوباره" onPress={reload} style={styles.btn} />}
                         </>
                     )}
                 </View>

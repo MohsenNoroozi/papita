@@ -44,7 +44,9 @@ export default function useMediaData(mediaId) {
             setState({ status: 'ok', ...data });
         } catch (e) {
             console.warn('media load failed:', e);
-            if (alive.current) setState({ status: 'error' });
+            if (alive.current) {
+                setState({ status: e?.message === 'media has no storage_path' ? 'missing' : 'error' });
+            }
         } finally {
             busy.current = false;
         }
