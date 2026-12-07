@@ -7,7 +7,7 @@ import { colors } from '@/theme';
 // فقط با تغییر propهای خودش دوباره رندر می‌شود
 const DOUBLE_PRESS_MS = 300;
 
-const PhraseItem = React.memo(function PhraseItem({ index, en, fa, active, showEn, showFa, onPress, onDoublePress }) {
+const PhraseItem = React.memo(function PhraseItem({ index, en, fa, isInstruction, active, showEn, showFa, onPress, onDoublePress }) {
     const lastPressAt = useRef(0);
     const press = useCallback(() => {
         const now = Date.now();
@@ -43,10 +43,10 @@ const PhraseItem = React.memo(function PhraseItem({ index, en, fa, active, showE
             <Pressable
                 onPress={press}
                 accessibilityRole="button"
-                style={[styles.box, active && styles.active]}
+                style={[styles.box, isInstruction && styles.instructionBox, active && styles.active]}
             >
-                <Text style={[styles.en, !enRevealed && styles.blur]}>{en}</Text>
-                {faRevealed && !!fa ? <Text style={styles.fa}>{fa}</Text> : null}
+                <Text style={[styles.en, isInstruction && styles.instructionEn, !enRevealed && styles.blur]}>{en}</Text>
+                {faRevealed && !!fa ? <Text style={[isInstruction ? styles.instructionFa : styles.fa]}>{fa}</Text> : null}
             </Pressable>
         </View>
     );
@@ -67,8 +67,12 @@ const styles = StyleSheet.create({
         gap: 4,
     },
     active: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
+    instructionBox: { backgroundColor: 'transparent', borderColor: colors.barInactive, borderWidth: 0.7, borderStyle: 'dashed' },
+    instructionLabel: { alignSelf: 'center', color: colors.primary, fontSize: 11, fontWeight: '700' },
     en: { fontSize: 14, fontWeight: '600', color: colors.text, textAlign: 'right', writingDirection: 'ltr', lineHeight: 16, paddingBottom: 4 },
+    instructionEn: { textAlign: 'center', fontStyle: 'italic', lineHeight: 12 },
     fa: { fontSize: 14, fontWeight: 'bold', color: colors.sub, textAlign: 'left', writingDirection: 'rtl', lineHeight: 16 },
+    instructionFa: { fontSize: 12,  color: colors.sub, textAlign: 'center', writingDirection: 'rtl', lineHeight: 12 },
     revealedFa: { overflow: 'hidden' },
     revealButton: {
         width: 48,

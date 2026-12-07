@@ -29,9 +29,10 @@ const VIEWABILITY = { itemVisiblePercentThreshold: 80 };
 export default function MediaScreen() {
     const { id } = useLocalSearchParams();
     const { width, height } = useWindowDimensions();
-    const playerH = Math.round(Math.min((width * 9) / 16, height * 0.32)); // ارتفاع ثابت
-
+    const videoPlayerH = Math.round(Math.min((width * 9) / 16, height * 0.32));
     const { status, media, phrases, url, thumb, progress, refreshing, refresh, reload } = useMediaData(Number(id));
+    const isVideo = media?.type === 'video';
+    const playerH = isVideo ? videoPlayerH : Math.round(videoPlayerH / 2);
     const settings = useSettings();
     const {
         mediaPhraseMode, mediaShowEn, mediaShowFa, mediaAutoScroll, mediaRepeatDelay, updateSettings,
@@ -153,6 +154,7 @@ export default function MediaScreen() {
                 index={index}
                 en={item.en}
                 fa={item.fa}
+                isInstruction={item.isInstruction}
                 active={index === activeIndex}
                 showEn={mediaShowEn}
                 showFa={mediaShowFa}
@@ -200,7 +202,7 @@ export default function MediaScreen() {
                 <ScreenHeader title={media.title} />
 
                 <MediaPlayerView
-                    isVideo={session.isVideo}
+                    isVideo={isVideo}
                     player={session.videoPlayer}
                     thumb={thumb}
                     height={playerH}

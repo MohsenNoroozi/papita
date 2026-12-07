@@ -115,10 +115,10 @@ export default function MediaPlayerView({ isVideo, player, thumb, height, positi
 const styles = StyleSheet.create({
     videoWrap: { width: '100%', backgroundColor: '#000' },
     videoTapTarget: { ...StyleSheet.absoluteFillObject, bottom: 42 },
-    audio: { width: '100%', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
+    audio: { width: '100%', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft },
     timeline: { position: 'absolute', left: 18, right: 18, bottom: 10, height: 28, flexDirection: 'row', alignItems: 'center', gap: 8, writingDirection: 'ltr' },
     pauseIndicator: { position: 'absolute', right: 18, bottom: 40, zIndex: 2 },
-    time: { color: '#fff', fontSize: 11, fontVariant: ['tabular-nums'] },
+    time: { color: '#fff', fontSize: 11, fontVariant: ['tabular-nums'], textShadowColor: 'rgba(0,0,0,0.45)', textShadowOffset: { width: 1, height: 1 }, textShadowRadius: 4 },
     trackWrap: { flex: 1, height: 28, justifyContent: 'center', direction: 'ltr' },
     track: { height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.42)' },
     fill: { position: 'absolute', left: 0, height: 4, borderRadius: 2, backgroundColor: colors.primary },
