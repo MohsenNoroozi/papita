@@ -42,8 +42,8 @@ export default async function SourceLayout({
     const breadcrumbLabel = source.title?.trim() || `شناسه: ${nf.format(source.id)}`
 
     return (
-        <div className="space-y-4">
-            <div>
+        <div className="flex h-[calc(100vh-100px)] min-h-0 flex-col gap-4 overflow-hidden">
+            <div className="shrink-0">
                 <h1 className="text-xl font-bold">جزئیات منبع</h1>
                 <Breadcrumb className="mt-1">
                     <BreadcrumbList>
@@ -63,7 +63,7 @@ export default async function SourceLayout({
             </div>
 
             {/* کارت عنوان: بدون padding عمودی تا خط زیر تب فعال روی border پایین کارت بنشیند */}
-            <Card className="gap-0 overflow-hidden py-0 shadow-none">
+            <Card className="shrink-0 gap-0 overflow-hidden py-0 shadow-none">
                 <div className="flex flex-wrap items-center justify-between gap-6 p-6">
                     <div className="flex items-center gap-5">
                         <div className="flex size-20 shrink-0 items-center justify-center rounded-2xl bg-brand-deep/10 text-brand-deep">
@@ -103,7 +103,7 @@ export default async function SourceLayout({
                 </div>
             </Card>
 
-            {children}
+            <div className="min-h-0 flex-1">{children}</div>
         </div>
     )
 }

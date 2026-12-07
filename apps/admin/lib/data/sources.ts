@@ -1,6 +1,8 @@
 import "server-only"
 import { cache } from "react"
 import { createClient } from "@/lib/supabase/server"
+import { SOURCE_WORDS_PAGE_SIZES } from "@/lib/source-words-pagination"
+export { SOURCE_WORDS_PAGE_SIZES } from "@/lib/source-words-pagination"
 
 export type SourceDetail = {
   id: number
@@ -21,6 +23,13 @@ export type SourceWordRow = {
   example: string | null
   exampleFa: string | null
   updatedAt: string // ISO؛ دیرتر از بین words و source_words
+}
+
+export type SourceWordsPage = {
+  rows: SourceWordRow[]
+  total: number
+  page: number
+  pageSize: number
 }
 
 // cache() باعث می‌شود layout و page در یک درخواست فقط یک‌بار کوئری بزنند
@@ -59,17 +68,48 @@ export const getCollections = cache(async (): Promise<CollectionOption[]> => {
   return (data ?? []) as CollectionOption[]
 })
 
-export async function getSourceWords(sourceId: number): Promise<SourceWordRow[]> {
+export async function getSourceWordsPage(input: {
+  sourceId: number
+  page?: number
+  pageSize?: number
+  query?: string
+}): Promise<SourceWordsPage> {
+  const pageSize = SOURCE_WORDS_PAGE_SIZES.includes(Number(input.pageSize) as (typeof SOURCE_WORDS_PAGE_SIZES)[number])
+    ? Number(input.pageSize)
+    : 50
+  const requestedPage = Math.max(1, Math.floor(Number(input.page) || 1))
+  const query = (input.query ?? "").trim().slice(0, 120)
   const supabase = await createClient()
-  const { data, error } = await supabase
+  let countQuery = supabase
+    .from("source_words")
+    .select("word_id, words!inner(en, fa, sense)", { count: "exact", head: true })
+    .eq("source_id", input.sourceId)
+    .eq("deleted", false)
+    .eq("words.deleted", false)
+  if (query) {
+    const escaped = query.replace(/[\\%_]/g, "\\$&")
+    countQuery = countQuery.or(`en.ilike.%${escaped}%,fa.ilike.%${escaped}%,sense.ilike.%${escaped}%`, { referencedTable: "words" })
+  }
+  const { count, error: countError } = await countQuery
+  if (countError) throw new Error(`شمارش واژه‌های منبع ناموفق بود: ${countError.message}`)
+  const total = count ?? 0
+  const page = Math.min(requestedPage, Math.max(1, Math.ceil(total / pageSize)))
+  let rowsQuery = supabase
       .from("source_words")
       .select("position, example, example_fa, updated_at, words!inner(id, en, sense, fa, level, updated_at)")
-      .eq("source_id", sourceId)
-      .eq("deleted", false)
-      .eq("words.deleted", false)
-      .order("position")
+    .eq("source_id", input.sourceId)
+    .eq("deleted", false)
+    .eq("words.deleted", false)
+    .order("position")
+    .order("word_id")
+    .range((page - 1) * pageSize, page * pageSize - 1)
+  if (query) {
+    const escaped = query.replace(/[\\%_]/g, "\\$&")
+    rowsQuery = rowsQuery.or(`en.ilike.%${escaped}%,fa.ilike.%${escaped}%,sense.ilike.%${escaped}%`, { referencedTable: "words" })
+  }
+  const { data, error } = await rowsQuery
 
-  if (error || !data) return []
+  if (error) throw new Error(`دریافت واژه‌های منبع ناموفق بود: ${error.message}`)
 
   type Raw = {
     example: string | null
@@ -77,7 +117,7 @@ export async function getSourceWords(sourceId: number): Promise<SourceWordRow[]>
     updated_at: string
     words: { id: number; en: string; sense: string | null; fa: string; level: number; updated_at: string }
   }
-  return (data as unknown as Raw[]).map((r) => ({
+  const rows = ((data ?? []) as unknown as Raw[]).map((r) => ({
     wordId: r.words.id,
     en: r.words.en,
     fa: r.words.fa,
@@ -87,6 +127,7 @@ export async function getSourceWords(sourceId: number): Promise<SourceWordRow[]>
     exampleFa: r.example_fa,
     updatedAt: r.updated_at > r.words.updated_at ? r.updated_at : r.words.updated_at,
   }))
+  return { rows, total, page, pageSize }
 }
 
 export type MediaType = "audio" | "video"

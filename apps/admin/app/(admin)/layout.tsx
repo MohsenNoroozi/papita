@@ -36,10 +36,10 @@ export default async function AdminLayout({children}: { children: ReactNode }) {
             }
         >
             <AppSidebar/>
-            <SidebarInset className="bg-gray-50">
+            <SidebarInset className="h-screen min-h-0 overflow-hidden bg-gray-50">
                 <AdminHeader user={adminUser}/>
-                <div className="flex-1 px-4 md:px-6">{children}</div>
-                <footer className="px-6 py-3 text-xs text-gray-500 text-left">
+                <div className="min-h-0 flex-1 overflow-hidden px-4 md:px-6">{children}</div>
+                <footer className="shrink-0 px-6 py-3 text-xs text-gray-500 text-left">
                   <span>{new Date().getFullYear()} © {APP_NAME}</span>
                 </footer>
             </SidebarInset>

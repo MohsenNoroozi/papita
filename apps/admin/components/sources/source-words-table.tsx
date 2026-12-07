@@ -1,7 +1,8 @@
 "use client"
 
 import { cn } from "@/lib/utils"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState, useTransition } from "react"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import {
   flexRender,
   getCoreRowModel,
@@ -21,6 +22,8 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { CellEditor, LEVELS } from "@/components/sources/cell-editor"
 import { ConfirmDialog } from "@/components/sources/confirm-dialog"
@@ -28,6 +31,7 @@ import { AddWordDialog } from "@/components/sources/add-word-dialog"
 import { ImportWordsDialog } from "@/components/sources/import-words-dialog"
 import { removeWord, updateExample, updateWord } from "@/app/(admin)/sources/[id]/actions"
 import type { SourceWordRow } from "@/lib/data/sources"
+import { SOURCE_WORDS_PAGE_SIZES } from "@/lib/source-words-pagination"
 
 const dateFmt = new Intl.DateTimeFormat("fa-IR", { dateStyle: "short", timeStyle: "short" })
 const nf = new Intl.NumberFormat("fa-IR")
@@ -76,9 +80,48 @@ function SortHeader({ column, children }: { column: Column<SourceWordRow>; child
   )
 }
 
-export function SourceWordsTable({ sourceId, rows }: { sourceId: number; rows: SourceWordRow[] }) {
+export function SourceWordsTable({ sourceId, rows, total, page, pageSize, query }: {
+  sourceId: number
+  rows: SourceWordRow[]
+  total: number
+  page: number
+  pageSize: number
+  query: string
+}) {
   const [sorting, setSorting] = useState<SortingState>([])
-  const [globalFilter, setGlobalFilter] = useState("")
+  const [globalFilter, setGlobalFilter] = useState(query)
+  const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
+  const [pending, startTransition] = useTransition()
+  const pageCount = Math.max(1, Math.ceil(total / pageSize))
+
+  useEffect(() => {
+    setGlobalFilter(query)
+  }, [query])
+
+  useEffect(() => {
+    if (globalFilter === query) return
+    const timer = window.setTimeout(() => {
+      const params = new URLSearchParams(searchParams.toString())
+      if (globalFilter.trim()) params.set("q", globalFilter.trim())
+      else params.delete("q")
+      params.delete("page")
+      const next = params.toString()
+      startTransition(() => router.replace(next ? `${pathname}?${next}` : pathname))
+    }, 350)
+    return () => window.clearTimeout(timer)
+  }, [globalFilter, query, pathname, router, searchParams])
+
+  const navigate = (updates: Record<string, string | null>) => {
+    const params = new URLSearchParams(searchParams.toString())
+    for (const [key, value] of Object.entries(updates)) {
+      if (value) params.set(key, value)
+      else params.delete(key)
+    }
+    const next = params.toString()
+    startTransition(() => router.push(next ? `${pathname}?${next}` : pathname))
+  }
 
   const columns = useMemo<ColumnDef<SourceWordRow>[]>(
     () => [
@@ -225,9 +268,9 @@ export function SourceWordsTable({ sourceId, rows }: { sourceId: number; rows: S
   })
 
   return (
-    <Card className="shadow-none">
-      <CardContent className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+    <Card className="h-full min-h-0 shadow-none">
+      <CardContent className="flex h-full min-h-0 flex-col gap-4">
+        <div className="flex shrink-0 flex-wrap items-center justify-between">
           <div className="relative w-full max-w-xs">
             <HugeiconsIcon
               icon={Search01Icon}
@@ -250,38 +293,63 @@ export function SourceWordsTable({ sourceId, rows }: { sourceId: number; rows: S
           </div>
         </div>
 
-        <Table className="table-fixed">
-          <TableHeader>
-            {table.getHeaderGroups().map((hg) => (
-                <TableRow key={hg.id}>
-                  {hg.headers.map((h) => (
-                      <TableHead key={h.id} className={cn("text-center", FIXED_WIDTH[h.column.id])}>
-                        {h.isPlaceholder ? null : flexRender(h.column.columnDef.header, h.getContext())}
-                      </TableHead>
-                  ))}
-                </TableRow>
-            ))}
-          </TableHeader>
-          <TableBody>
-            {table.getRowModel().rows.length ? (
-              table.getRowModel().rows.map((row) => (
-                <TableRow key={row.id} className="align-top">
-                  {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id} className={cn(CENTERED.has(cell.column.id) && "text-center")}>
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                      </TableCell>
-                  ))}
-                </TableRow>
-              ))
-            ) : (
-              <TableRow>
-                <TableCell colSpan={columns.length} className="h-24 text-center text-muted-foreground">
-                  {rows.length ? "واژه‌ای با این جستجو پیدا نشد" : "هنوز واژه‌ای به این منبع اضافه نشده است"}
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
+        <div className="min-h-0 flex-1 overflow-auto">
+          <Table className="table-fixed">
+            <TableHeader className="sticky top-0 z-10 bg-card">
+              {table.getHeaderGroups().map((hg) => (
+                  <TableRow key={hg.id}>
+                    {hg.headers.map((h) => (
+                        <TableHead key={h.id} className={cn("h-[36] text-center border", FIXED_WIDTH[h.column.id])}>
+                          {h.isPlaceholder ? null : flexRender(h.column.columnDef.header, h.getContext())}
+                        </TableHead>
+                    ))}
+                  </TableRow>
+              ))}
+            </TableHeader>
+            <TableBody>
+                {table.getRowModel().rows.length ? (
+                  table.getRowModel().rows.map((row) => (
+                    <TableRow key={row.id} className="align-top">
+                      {row.getVisibleCells().map((cell) => (
+                          <TableCell key={cell.id} className={cn(CENTERED.has(cell.column.id) && "text-center", FIXED_WIDTH[cell.column.id], 'border')}>
+                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                          </TableCell>
+                      ))}
+                    </TableRow>
+                  ))
+                ) : (
+                  <TableRow>
+                    <TableCell colSpan={columns.length} className="h-24 text-center text-muted-foreground">
+                      {query ? "واژه‌ای با این جستجو پیدا نشد" : total ? "واژه‌ای در این صفحه نیست" : "هنوز واژه‌ای به این منبع اضافه نشده است"}
+                    </TableCell>
+                  </TableRow>
+                )}
+            </TableBody>
+          </Table>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 text-sm">
+          <span className="text-muted-foreground">{nf.format(total)} واژه · صفحه {nf.format(page)} از {nf.format(pageCount)}</span>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2">
+              <Label htmlFor="source-words-page-size" className="whitespace-nowrap">تعداد در صفحه</Label>
+              <Select value={String(pageSize)} onValueChange={(value) => navigate({ pageSize: value, page: null })}>
+                <SelectTrigger id="source-words-page-size" className="w-24"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {SOURCE_WORDS_PAGE_SIZES.map((size) => <SelectItem key={size} value={String(size)}>{nf.format(size)}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" disabled={page <= 1 || pending} onClick={() => navigate({ page: page > 2 ? String(page - 1) : null })}>قبلی</Button>
+              {Array.from({ length: Math.min(pageCount, 5) }, (_, index) => {
+                const start = Math.max(1, Math.min(page - 2, pageCount - 4))
+                const number = start + index
+                return <Button key={number} variant={page === number ? "default" : "outline"} size="icon-sm" aria-current={page === number ? "page" : undefined} disabled={pending} onClick={() => navigate({ page: number === 1 ? null : String(number) })}>{nf.format(number)}</Button>
+              })}
+              <Button variant="outline" size="sm" disabled={page >= pageCount || pending} onClick={() => navigate({ page: String(page + 1) })}>بعدی</Button>
+            </div>
+          </div>
+        </div>
       </CardContent>
     </Card>
   )

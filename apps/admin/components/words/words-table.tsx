@@ -18,6 +18,7 @@ import { CellEditor, LEVELS } from "@/components/sources/cell-editor"
 import { ConfirmDialog } from "@/components/sources/confirm-dialog"
 import type { WordDetail, WordListRow, WordsPageData } from "@/lib/data/words"
 import { deleteGlobalWord, loadGlobalWordDetail, removeGlobalWordFromSource, updateGlobalWord } from "@/app/(admin)/words/actions"
+import {cn} from "@/lib/utils";
 
 const nf = new Intl.NumberFormat("fa-IR")
 type SortKey = "en" | "fa" | "sense" | "level" | "sourceCount"
@@ -99,9 +100,9 @@ export function WordsTable({ initial }: Props) {
   const columns = [
     { key: "en" as SortKey, label: "واژه انگلیسی", dir: "ltr" as const },
     { key: "fa" as SortKey, label: "معنی", dir: "rtl" as const },
-    { key: "sense" as SortKey, label: "sense", dir: "ltr" as const },
+    { key: "sense" as SortKey, label: "زمینه", dir: "ltr" as const },
     { key: "level" as SortKey, label: "سطح", dir: "ltr" as const },
-    { key: "sourceCount" as SortKey, label: "منابع", dir: "rtl" as const },
+    { key: "sourceCount" as SortKey, label: "تعداد منابع", dir: "rtl" as const },
   ]
 
   function edit(row: WordListRow, patch: Partial<{ en: string; fa: string; sense: string; level: string }>) {
@@ -109,9 +110,9 @@ export function WordsTable({ initial }: Props) {
   }
 
   return (
-    <Card className="shadow-none">
-      <CardContent className="space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
+    <Card className="h-full min-h-0 shadow-none">
+      <CardContent className="flex h-full min-h-0 flex-col gap-4">
+        <div className="flex shrink-0 flex-wrap items-end justify-between gap-3">
           <div className="space-y-1.5">
             <div className="relative w-72 max-w-full">
               <HugeiconsIcon icon={Search01Icon} size={18} className="pointer-events-none absolute inset-s-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -140,31 +141,41 @@ export function WordsTable({ initial }: Props) {
           </div>
         </div>
 
-        <Table className="min-w-[720px]">
-          <TableHeader><TableRow>
-            <TableHead className="w-16 text-center">شناسه</TableHead>
-            {columns.map(({ key, label }) => <TableHead key={key} className="text-center">
-              <button type="button" className="inline-flex items-center gap-1 font-medium hover:text-foreground" onClick={() => navigate({ sort: key, direction: sort === key && direction === "asc" ? "desc" : "asc", page: null })}>
-                {label}<HugeiconsIcon icon={ArrowUpDownIcon} size={14} className={sort === key ? "text-brand-deep" : "text-muted-foreground"} aria-hidden="true" />
-                <span className="sr-only">{sort === key ? (direction === "asc" ? "صعودی" : "نزولی") : ""}</span>
-              </button>
-            </TableHead>)}
-            <TableHead className="w-16 text-center">عملیات</TableHead>
-          </TableRow></TableHeader>
-          <TableBody>
-            {rows.length ? rows.map(row => <TableRow key={row.id}>
-              <TableCell className="text-center text-muted-foreground">{row.id}</TableCell>
-              <TableCell><button type="button" dir="ltr" className="w-full text-start font-semibold hover:text-brand-deep" onClick={() => void openWord(row)}>{row.en}</button></TableCell>
-              <TableCell><CellEditor title="معنی" fields={[{ name: "fa", label: "معنی فارسی", value: row.fa, required: true }]} onSave={(values) => edit(row, { fa: values.fa })}>{row.fa}</CellEditor></TableCell>
-              <TableCell className="text-center"><CellEditor title="sense" fields={[{ name: "sense", label: "sense", value: row.sense ?? "", dir: "ltr" }]} onSave={(values) => edit(row, { sense: values.sense })}>{row.sense ? <span dir="ltr">{row.sense}</span> : <span className="text-muted-foreground">—</span>}</CellEditor></TableCell>
-              <TableCell className="text-center"><CellEditor title="سطح" fields={[{ name: "level", label: "سطح", value: String(row.level), type: "level" }]} onSave={(values) => edit(row, { level: values.level })}><Badge variant="secondary" dir="ltr">{LEVELS[row.level - 1]}</Badge></CellEditor></TableCell>
-              <TableCell className="text-center"><Button type="button" variant="ghost" className="min-w-12" onClick={() => void openWord(row)}>{nf.format(row.sourceCount)}</Button></TableCell>
-              <TableCell className="text-center"><ConfirmDialog title="حذف کامل واژه" description={`«${row.en}» از دیتابیس و همهٔ منابع حذف می‌شود.`} confirmLabel="حذف کامل" onConfirm={async () => { const result = await deleteGlobalWord(row.id); if (!result.ok) return toast.error(result.error); toast.success("واژه حذف شد"); router.refresh() }} trigger={<Button type="button" variant="ghost" size="icon-sm" aria-label={`حذف کامل ${row.en}`}><HugeiconsIcon icon={Delete02Icon} size={17} className="text-destructive" aria-hidden="true" /></Button>} /></TableCell>
-            </TableRow>) : <TableRow><TableCell colSpan={7} className="h-28 text-center text-muted-foreground">{pending ? "در حال بارگذاری..." : "واژه‌ای پیدا نشد"}</TableCell></TableRow>}
-          </TableBody>
-        </Table>
+        <div className="min-h-0 flex-1 overflow-auto">
+          <Table className="min-w-[720px] table-fixed">
+            <TableHeader className="sticky top-0 z-10 bg-card"><TableRow>
+              <TableHead className="w-16 text-center">شناسه</TableHead>
+              {columns.map(({key, label}) =>
+                <TableHead key={key} className={`text-center border ${key === "level" || key === "sourceCount" ? "w-32" : ""}`}>
+                  <button type="button" className="inline-flex items-center gap-1 font-medium hover:text-foreground" onClick={() => navigate({sort: key, direction: sort === key && direction === "asc" ? "desc" : "asc", page: null})}>
+                    {label}
+                    <HugeiconsIcon icon={ArrowUpDownIcon} size={14} className={sort === key ? "text-brand-deep" : "text-muted-foreground"} aria-hidden="true"/>
+                    <span className="sr-only">{sort === key ? (direction === "asc" ? "صعودی" : "نزولی") : ""}</span>
+                  </button>
+                </TableHead>
+              )}
+              <TableHead className="w-16 text-center">عملیات</TableHead>
+            </TableRow></TableHeader>
+            <TableBody>
+                {rows.length ? rows.map(row => <TableRow key={row.id}>
+                  <TableCell className="w-16 text-center text-muted-foreground">{row.id}</TableCell>
+                  <TableCell><button type="button" dir="ltr" title={row.en} className="block w-full truncate text-start font-semibold hover:text-brand-deep" onClick={() => void openWord(row)}>{row.en}</button></TableCell>
+                  <TableCell><CellEditor title="معنی" fields={[{ name: "fa", label: "معنی فارسی", value: row.fa, required: true }]} onSave={(values) => edit(row, { fa: values.fa })}><span title={row.fa} className="block truncate">{row.fa}</span></CellEditor></TableCell>
+                  <TableCell className="text-center">
+                    <CellEditor className="text-left" title="زمینه" fields={[{ name: "sense", label: "زمینه", value: row.sense ?? "", dir: "ltr" }]} onSave={(values) => edit(row, { sense: values.sense })}>{row.sense ? <span dir="ltr" title={row.sense} className="block truncate">{row.sense}</span> : ''}</CellEditor></TableCell>
+                  <TableCell className="w-16 text-center">
+                    <CellEditor className="text-center" title="سطح" fields={[{ name: "level", label: "سطح", value: String(row.level), type: "level" }]} onSave={(values) => edit(row, { level: values.level })}>
+                      <Badge variant="secondary" dir="ltr">{LEVELS[row.level - 1]}</Badge>
+                    </CellEditor>
+                  </TableCell>
+                  <TableCell className="w-16 text-center"><Button type="button" variant="ghost" className="w-full min-w-0 truncate px-1" onClick={() => void openWord(row)}>{nf.format(row.sourceCount)}</Button></TableCell>
+                  <TableCell className="w-16 text-center"><ConfirmDialog title="حذف کامل واژه" description={`«${row.en}» از دیتابیس و همهٔ منابع حذف می‌شود.`} confirmLabel="حذف کامل" onConfirm={async () => { const result = await deleteGlobalWord(row.id); if (!result.ok) return toast.error(result.error); toast.success("واژه حذف شد"); router.refresh() }} trigger={<Button type="button" variant="ghost" size="icon-sm" aria-label={`حذف کامل ${row.en}`}><HugeiconsIcon icon={Delete02Icon} size={17} className="text-destructive" aria-hidden="true" /></Button>} /></TableCell>
+                </TableRow>) : <TableRow><TableCell colSpan={7} className="h-28 text-center text-muted-foreground">{pending ? "در حال بارگذاری..." : "واژه‌ای پیدا نشد"}</TableCell></TableRow>}
+            </TableBody>
+          </Table>
+        </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 text-sm">
           <span className="text-muted-foreground">{nf.format(initial.total)} واژه · صفحه {nf.format(page)} از {nf.format(pageCount)}</span>
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-2">
@@ -197,7 +208,7 @@ export function WordsTable({ initial }: Props) {
             <div className="grid gap-3 rounded-2xl bg-muted/50 p-4 sm:grid-cols-2">
               <div><span className="text-xs text-muted-foreground">واژه انگلیسی</span><div dir="ltr" className="mt-1 font-medium">{detail.en}</div></div>
               <div><span className="text-xs text-muted-foreground">معنی</span><div className="mt-1 font-medium">{detail.fa}</div></div>
-              <div><span className="text-xs text-muted-foreground">sense</span><div dir="ltr" className="mt-1">{detail.sense || "—"}</div></div>
+              <div><span className="text-xs text-muted-foreground">زمینه</span><div dir="ltr" className="mt-1">{detail.sense || "—"}</div></div>
               <div><span className="text-xs text-muted-foreground">سطح</span><div className="mt-1"><Badge variant="secondary" dir="ltr">{LEVELS[detail.level - 1]}</Badge></div></div>
             </div>
             <div className="flex items-center justify-between"><h3 className="font-semibold">منابع</h3><span className="text-sm text-muted-foreground">{nf.format(detail.sources.length)} منبع</span></div>

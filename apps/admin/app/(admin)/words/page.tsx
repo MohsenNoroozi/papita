@@ -21,12 +21,11 @@ export default async function WordsPage({ searchParams }: { searchParams: Search
     })
 
     return (
-        <section className="space-y-5 py-6">
-            <header className="space-y-1">
+        <section className="flex h-[calc(100vh-75px)] min-h-0 flex-col gap-5 overflow-hidden py-6">
+            <header className="shrink-0 space-y-1">
                 <h1 className="text-2xl font-bold">کلمات</h1>
-                <p className="text-sm text-muted-foreground">واژه‌های همهٔ منابع، همراه با sense و تعداد منابع</p>
             </header>
-            <Suspense fallback={null}><WordsTable initial={initial} /></Suspense>
+            <div className="min-h-0 flex-1"><Suspense fallback={null}><WordsTable initial={initial} /></Suspense></div>
         </section>
     )
 }
