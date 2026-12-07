@@ -169,9 +169,9 @@ export default function MediaScreen() {
             <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
                 <ScreenHeader title={media?.title ?? 'مدیا'} />
                 <View style={styles.center}>
-                    {status === 'loading' ? (
-                        <ActivityIndicator size="large" />
-                    ) : status === 'downloading' ? (
+                    {status === 'loading'
+                        ? (<ActivityIndicator size="large" />)
+                        : status === 'downloading' ? (
                         <>
                             <Text style={styles.msg}>در حال دانلود مدیا (فقط بار اول)</Text>
                             <View style={styles.progressWrap}>

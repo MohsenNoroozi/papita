@@ -97,7 +97,7 @@ const styles = StyleSheet.create({
         shadowRadius: 14,
         shadowOffset: { width: 0, height: 6 },
     },
-    row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 2 },
+    row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 4 },
     label: { fontSize: 14, color: colors.text },
     divider: { height: StyleSheet.hairlineWidth * 2, backgroundColor: colors.border, marginBottom: 12 },
     stepper: { flexDirection: 'row', alignItems: 'center', direction: 'ltr' },

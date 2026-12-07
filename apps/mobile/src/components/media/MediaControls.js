@@ -19,14 +19,12 @@ export default function MediaControls({
     return (
         <View style={styles.row}>
             <RoundIconButton
-                icon="repeat"
+                icon="settings-outline"
                 size={52}
-                filled={phraseMode} // فشرده = عبارت‌به‌عبارت، آزاد = پیوسته
-                muted={!phraseMode}
-                disabled={disabled}
-                onPress={onToggleMode}
-                accessibilityLabel={phraseMode ? 'حالت عبارت‌به‌عبارت' : 'حالت پیوسته'}
-                accessibilityState={{ selected: phraseMode }}
+                filled={settingsOpen}
+                muted={!settingsOpen}
+                onPress={onOpenSettings}
+                accessibilityLabel="تنظیمات"
             />
             <RoundIconButton
                 icon="play-skip-back"
@@ -52,12 +50,14 @@ export default function MediaControls({
                 accessibilityLabel="عبارت بعدی"
             />
             <RoundIconButton
-                icon="settings-outline"
+                icon="repeat"
                 size={52}
-                filled={settingsOpen}
-                muted={!settingsOpen}
-                onPress={onOpenSettings}
-                accessibilityLabel="تنظیمات"
+                filled={phraseMode} // فشرده = عبارت‌به‌عبارت، آزاد = پیوسته
+                muted={!phraseMode}
+                disabled={disabled}
+                onPress={onToggleMode}
+                accessibilityLabel={phraseMode ? 'حالت عبارت‌به‌عبارت' : 'حالت پیوسته'}
+                accessibilityState={{ selected: phraseMode }}
             />
         </View>
     );
