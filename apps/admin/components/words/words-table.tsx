@@ -18,7 +18,6 @@ import { CellEditor, LEVELS } from "@/components/sources/cell-editor"
 import { ConfirmDialog } from "@/components/sources/confirm-dialog"
 import type { WordDetail, WordListRow, WordsPageData } from "@/lib/data/words"
 import { deleteGlobalWord, loadGlobalWordDetail, removeGlobalWordFromSource, updateGlobalWord } from "@/app/(admin)/words/actions"
-import {cn} from "@/lib/utils";
 
 const nf = new Intl.NumberFormat("fa-IR")
 type SortKey = "en" | "fa" | "sense" | "level" | "sourceCount"
@@ -146,7 +145,7 @@ export function WordsTable({ initial }: Props) {
             <TableHeader className="sticky top-0 z-10 bg-card"><TableRow>
               <TableHead className="w-16 text-center">شناسه</TableHead>
               {columns.map(({key, label}) =>
-                <TableHead key={key} className={`text-center border ${key === "level" || key === "sourceCount" ? "w-32" : ""}`}>
+                <TableHead key={key} className={`text-center ${key === "level" || key === "sourceCount" ? "w-32" : ""}`}>
                   <button type="button" className="inline-flex items-center gap-1 font-medium hover:text-foreground" onClick={() => navigate({sort: key, direction: sort === key && direction === "asc" ? "desc" : "asc", page: null})}>
                     {label}
                     <HugeiconsIcon icon={ArrowUpDownIcon} size={14} className={sort === key ? "text-brand-deep" : "text-muted-foreground"} aria-hidden="true"/>

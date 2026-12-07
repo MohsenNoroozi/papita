@@ -299,7 +299,7 @@ export function SourceWordsTable({ sourceId, rows, total, page, pageSize, query 
               {table.getHeaderGroups().map((hg) => (
                   <TableRow key={hg.id}>
                     {hg.headers.map((h) => (
-                        <TableHead key={h.id} className={cn("h-[36] text-center border", FIXED_WIDTH[h.column.id])}>
+                        <TableHead key={h.id} className={cn("h-[36] text-center", FIXED_WIDTH[h.column.id])}>
                           {h.isPlaceholder ? null : flexRender(h.column.columnDef.header, h.getContext())}
                         </TableHead>
                     ))}
@@ -311,7 +311,7 @@ export function SourceWordsTable({ sourceId, rows, total, page, pageSize, query 
                   table.getRowModel().rows.map((row) => (
                     <TableRow key={row.id} className="align-top">
                       {row.getVisibleCells().map((cell) => (
-                          <TableCell key={cell.id} className={cn(CENTERED.has(cell.column.id) && "text-center", FIXED_WIDTH[cell.column.id], 'border')}>
+                          <TableCell key={cell.id} className={cn(CENTERED.has(cell.column.id) && "text-center", FIXED_WIDTH[cell.column.id])}>
                             {flexRender(cell.column.columnDef.cell, cell.getContext())}
                           </TableCell>
                       ))}
