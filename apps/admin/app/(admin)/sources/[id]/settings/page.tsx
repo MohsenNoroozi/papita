@@ -13,7 +13,7 @@ export default async function SourceSettingsPage({ params }: { params: Promise<{
     return (
         <div className="space-y-4">
             <SourceSettingsForm
-                source={{ id: source.id, title: source.title, collectionId: source.collectionId }}
+                source={{ id: source.id, title: source.title, collectionId: source.collectionId, imageUrl: source.imageUrl }}
                 collections={collections}
             />
             <DeleteSourceButton sourceId={source.id} title={source.title} />

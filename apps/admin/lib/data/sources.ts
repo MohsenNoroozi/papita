@@ -7,6 +7,7 @@ export { SOURCE_WORDS_PAGE_SIZES } from "@/lib/source-words-pagination"
 export type SourceDetail = {
   id: number
   title: string
+  imageUrl: string | null
   collectionId: number | null
   collectionTitle: string | null
   wordCount: number
@@ -37,7 +38,7 @@ export const getSource = cache(async (id: number): Promise<SourceDetail | null> 
   const supabase = await createClient()
   const { data, error } = await supabase
       .from("sources")
-      .select("id, title, collection_id, collections(id, title), source_words(count)")
+      .select("id, title, image_url, collection_id, collections(id, title), source_words(count)")
       .eq("id", id)
       .eq("deleted", false)
       .eq("source_words.deleted", false)
@@ -47,6 +48,7 @@ export const getSource = cache(async (id: number): Promise<SourceDetail | null> 
   const row = data as unknown as {
     id: number
     title: string
+    image_url: string | null
     collection_id: number | null
     collections: { id: number; title: string } | { id: number; title: string }[] | null
     source_words: { count: number }[]
@@ -56,6 +58,7 @@ export const getSource = cache(async (id: number): Promise<SourceDetail | null> 
   return {
     id: row.id,
     title: row.title,
+    imageUrl: row.image_url,
     collectionId: row.collection_id,
     collectionTitle: collection?.title ?? null,
     wordCount: row.source_words?.[0]?.count ?? 0,

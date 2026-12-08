@@ -1,7 +1,7 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { ArrowUpRight01Icon, Book02Icon } from "@hugeicons/core-free-icons"
+import { ArrowUpRight01Icon } from "@hugeicons/core-free-icons"
 
 import { ListOrderedAzIcon } from "@hugeicons/core-free-icons"
 import {
@@ -22,6 +22,7 @@ import {
 import { Card } from "@/components/ui/card"
 import { SourceTabs } from "@/components/sources/source-tabs"
 import { getSource } from "@/lib/data/sources"
+import { SourceAvatar } from "@/components/users/source-avatar"
 
 export default async function SourceLayout({
                                                children,
@@ -66,9 +67,7 @@ export default async function SourceLayout({
             <Card className="shrink-0 gap-0 overflow-hidden py-0 shadow-none">
                 <div className="flex flex-wrap items-center justify-between gap-6 p-6">
                     <div className="flex items-center gap-5">
-                        <div className="flex size-20 shrink-0 items-center justify-center rounded-2xl bg-brand-deep/10 text-brand-deep">
-                            <HugeiconsIcon icon={Book02Icon} size={40} aria-hidden="true" />
-                        </div>
+                        <SourceAvatar src={source.imageUrl} className="size-20 rounded-2xl" />
                         <div className="space-y-1">
                             <h2 dir="auto" className="text-3xl leading-tight font-black">
                                 {source.title}

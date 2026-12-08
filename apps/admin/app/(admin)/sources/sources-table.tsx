@@ -43,12 +43,14 @@ import {
     TableRow,
 } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
+import { SourceAvatar } from "@/components/users/source-avatar"
 import { AddSourceDialog } from "./add-source-dialog"
 import { reorderSources } from "./actions"
 
 export type SourceRow = {
     id: number
     title: string
+    imageUrl: string | null
     collectionId: number | null
     collectionTitle: string | null
     wordCount: number
@@ -96,7 +98,7 @@ function SortableSourceRow({source, rank, dragDisabled, onOpen, collectionTitle}
                     onClick={(e) => e.stopPropagation()}
                     className="hover:underline"
                 >
-                    {source.title}
+                    <span className="flex items-center gap-3"><SourceAvatar src={source.imageUrl} className="size-9" />{source.title}</span>
                 </Link>
             </TableCell>
             <TableCell className="truncate text-muted-foreground">{collectionTitle}</TableCell>
@@ -230,7 +232,7 @@ export function SourcesTable({sources, collections}: {
                             <TableRow>
                                 <TableHead className="w-12 text-center"><span className="sr-only">جابه‌جایی</span></TableHead>
                                 <TableHead className="w-20 text-center">ردیف</TableHead>
-                                <TableHead>عنوان</TableHead>
+                <TableHead>عنوان</TableHead>
                                 <TableHead className="w-44">مجموعه</TableHead>
                                 <TableHead className="w-36 text-center">تعداد کلمات</TableHead>
                             </TableRow>

@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache"
 import { createClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/admin"
+import { AVATAR_BUCKET, AVATAR_MAX_BYTES, avatarPath } from "@/lib/avatar"
 import { MAX_IMPORT_ROWS, type ImportReport, type ImportRowInput } from "@/lib/import-words"
 
 export type ActionResult = { ok: true } | { ok: false; error: string }
@@ -62,6 +64,52 @@ export async function updateSource(
   if (!data?.length) return fail("دسترسی لازم را ندارید")
 
   refresh(id)
+  return ok
+}
+
+export async function uploadSourceImage(sourceId: number, formData: FormData): Promise<ActionResult> {
+  if (!Number.isInteger(sourceId) || sourceId <= 0) return fail("منبع نامعتبر است")
+  const file = formData.get("file")
+  if (!(file instanceof File)) return fail("فایلی انتخاب نشده است")
+  if (file.type !== "image/jpeg") return fail("فرمت تصویر پشتیبانی نمی‌شود")
+  if (file.size <= 0 || file.size > AVATAR_MAX_BYTES) return fail("حجم تصویر زیاد است")
+
+  const supabase = await authed()
+  if (!supabase) return fail("لطفاً دوباره وارد شوید")
+  const { data: current } = await supabase.from("sources").select("image_url").eq("id", sourceId).eq("deleted", false).maybeSingle()
+  if (!current) return fail("منبع پیدا نشد")
+
+  const admin = createAdminClient()
+  const path = `sources/${sourceId}/${Date.now()}.jpg`
+  const { error: uploadError } = await admin.storage.from(AVATAR_BUCKET).upload(path, Buffer.from(await file.arrayBuffer()), {
+    contentType: "image/jpeg",
+    cacheControl: "31536000",
+  })
+  if (uploadError) return fail(GENERIC)
+
+  const { data, error } = await supabase.from("sources").update({ image_url: path }).eq("id", sourceId).select("id")
+  if (error || !data?.length) {
+    await admin.storage.from(AVATAR_BUCKET).remove([path])
+    return fail(error ? GENERIC : "دسترسی لازم را ندارید")
+  }
+  const oldPath = avatarPath(current.image_url)
+  if (oldPath?.startsWith(`sources/${sourceId}/`) && oldPath !== path) await admin.storage.from(AVATAR_BUCKET).remove([oldPath])
+  refresh(sourceId)
+  return ok
+}
+
+export async function removeSourceImage(sourceId: number): Promise<ActionResult> {
+  if (!Number.isInteger(sourceId) || sourceId <= 0) return fail("منبع نامعتبر است")
+  const supabase = await authed()
+  if (!supabase) return fail("لطفاً دوباره وارد شوید")
+  const { data: current } = await supabase.from("sources").select("image_url").eq("id", sourceId).eq("deleted", false).maybeSingle()
+  if (!current) return fail("منبع پیدا نشد")
+  const { data, error } = await supabase.from("sources").update({ image_url: null }).eq("id", sourceId).select("id")
+  if (error) return fail(GENERIC)
+  if (!data?.length) return fail("دسترسی لازم را ندارید")
+  const path = avatarPath(current.image_url)
+  if (path?.startsWith(`sources/${sourceId}/`)) await createAdminClient().storage.from(AVATAR_BUCKET).remove([path])
+  refresh(sourceId)
   return ok
 }
 

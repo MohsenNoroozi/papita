@@ -1,4 +1,5 @@
 export const AVATAR_BUCKET = "avatars"
+export const AVATAR_MAX_BYTES = 2 * 1024 * 1024
 
 const MARK = `/storage/v1/object/public/${AVATAR_BUCKET}/`
 

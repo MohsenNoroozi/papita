@@ -193,6 +193,7 @@ export default function SourceScreen() {
             <CollapsingHeader
                 header={header}
                 title={source.title}
+                imageUrl={source.image_url}
                 tabs={TABS}
                 tab={tab}
                 onSelectTab={onSelectTab}
