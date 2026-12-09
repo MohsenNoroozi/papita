@@ -53,8 +53,8 @@ export function MediaWordsList({ mediaId, words: initialWords }: { mediaId: numb
     }
 
     return (
-        <Card dir="rtl" className="gap-0 py-0 shadow-none">
-            <CardContent className="p-0">
+        <Card dir="rtl" className="gap-0 py-0 shadow-none h-[calc(100vh-350px)]">
+            <CardContent className="p-0 overflow-auto">
                 <div className="flex items-center justify-between gap-4 border-b px-4 py-3">
                     <p className="text-sm text-muted-foreground">{new Intl.NumberFormat("fa-IR").format(selectedCount)} از {new Intl.NumberFormat("fa-IR").format(words.length)} واژه انتخاب شده</p>
                     <label className="flex cursor-pointer items-center gap-2 text-sm">

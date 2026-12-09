@@ -20,7 +20,7 @@ import "@videojs/react/audio/skin.css"
 import "@videojs/react/video/skin.css"
 import {Button} from "@/components/ui/button"
 import {Card, CardContent} from "@/components/ui/card"
-import {Input} from "@/components/ui/input"
+import {Textarea} from "@/components/ui/textarea"
 import {cn} from "@/lib/utils"
 import {createPhrase, deletePhrase, updatePhrase, type PhraseInput} from "@/app/(admin)/media/[id]/sentences/actions"
 import {ImportPhrasesDialog} from "@/components/media/import-phrases-dialog"
@@ -724,20 +724,24 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
                                     عبارت آموزشی است
                                 </label>
                                 {activeDraft?.sentences.map((line, index) =>
-                                    <div key={index} className="flex items-center gap-2" dir="ltr">
-                                        <Input
+                                    <div key={index} className="flex items-start gap-2" dir="ltr">
+                                        <Textarea
+                                            rows={1}
                                             dir="ltr"
                                             value={line.en} aria-label={`جمله انگلیسی ${index + 1}`}
-                                            placeholder="English sentence" className="text-left"
+                                            placeholder="English sentence"
+                                            className="field-sizing-content min-h-0 flex-1 resize-none overflow-hidden rounded-md px-3 py-2 text-left text-sm leading-5"
                                             onChange={(event) => {
                                                 const sentences = [...(draftRef.current?.sentences ?? [])];
                                                 sentences[index] = {...sentences[index], en: event.target.value};
                                                 updateDraft({...draftRef.current!, sentences})
                                             }}
                                         />
-                                        <Input
+                                        <Textarea
+                                            rows={1} dir="rtl"
                                             value={line.fa} aria-label={`جمله فارسی ${index + 1}`}
                                             placeholder="جمله فارسی"
+                                            className="field-sizing-content min-h-0 flex-1 resize-none overflow-hidden rounded-md px-3 py-2 text-sm leading-5"
                                             onChange={(event) => {
                                                 const sentences = [...(draftRef.current?.sentences ?? [])];
                                                 sentences[index] = {...sentences[index], fa: event.target.value};
@@ -745,7 +749,7 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
                                             }}
                                         />
                                         <Button
-                                            type="button" variant="ghost" size="icon-sm" aria-label="حذف جفت جمله"
+                                            type="button" variant="ghost" size="icon-sm" className="mt-1" aria-label="حذف جفت جمله"
                                             disabled={activeDraft.sentences.length <= 1}
                                             onClick={() => updateDraft({
                                                 ...draftRef.current!,
