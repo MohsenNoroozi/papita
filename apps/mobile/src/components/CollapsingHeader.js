@@ -1,7 +1,9 @@
 import React from 'react';
-import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import {Animated, Pressable, StyleSheet, View} from 'react-native';
 import Text from '@/components/AppText';
 import {LinearGradient} from 'expo-linear-gradient';
+import {Image} from 'expo-image';
+import {resolveAvatarUrl} from "@/lib/avatar";
 import {Ionicons} from '@expo/vector-icons';
 import {colors} from '@/theme';
 import {
@@ -12,22 +14,49 @@ import {
     TITLE_SCALE,
 } from '@/hooks/useCollapsingHeader';
 
+
 const GRAY = '#D9DCE3'; // بالای gradient
 const WHITE = '#FFFFFF';
 
 const CollapsingHeader = React.memo(
-    function CollapsingHeader({header, title, tabs, tab, onSelectTab, onBack,}) {
+    function CollapsingHeader({header, title, imageUrl, tabs, tab, onSelectTab, onBack}) {
         const {insets, width, tabW, titleH} = header;
         return (
             <>
-                {/* پس‌زمینه: سفید + gradient خاکستری→سفید که با اسکرول محو می‌شود */}
+                {/* پس‌زمینه: کانتینر سفید و مات است و از پایین برش می‌خورد؛ فقط تصویر با اسکرول در سفید محو می‌شود */}
                 <Animated.View
                     pointerEvents="none"
-                    style={[styles.bg, {height: header.gradH, transform: [{scaleY: header.gradScaleY}]}]}
+                    style={[
+                        styles.bg,
+                        {height: header.gradH, transform: [{translateY: header.bgY}]},
+                    ]}
                 >
-                    <Animated.View style={[StyleSheet.absoluteFill, {opacity: header.gradOpacity}]}>
-                        <LinearGradient colors={[GRAY, WHITE]} style={StyleSheet.absoluteFill}/>
+                    {/* لایه تصویر: با اسکرول از ۱ به ۰ می‌رسد و زیرش سفید کانتینر دیده می‌شود */}
+                    <Animated.View
+                        style={[StyleSheet.absoluteFill, {opacity: header.bgOpacity}]}
+                    >
+                        <Animated.View
+                            style={{width, height: header.gradH, transform: [{translateY: header.bgImgY}]}}
+                        >
+                            {imageUrl ? (
+                                <Image
+                                    source={{uri: resolveAvatarUrl(imageUrl)}}
+                                    contentFit="cover"
+                                    contentPosition="top"
+                                    style={StyleSheet.absoluteFill}
+                                />
+                            ) : (
+                                <View style={[StyleSheet.absoluteFill, {backgroundColor: GRAY}]}/>
+                            )}
+                        </Animated.View>
                     </Animated.View>
+
+                    {/* گرادینت: بالا شفاف، پایین سفید مات؛ با اسکرول محو نمی‌شود تا لبه پایین همیشه سفید باشد */}
+                    <LinearGradient
+                        colors={['rgba(255,255,255,0)', 'rgba(255,255,255,1)']}
+                        locations={[0.5, 0.9]}
+                        style={StyleSheet.absoluteFill}
+                    />
                 </Animated.View>
 
                 {/* تب‌ها: هم‌شیب اسکرول بالا می‌آیند و زیر هدر می‌ایستند */}
@@ -49,14 +78,8 @@ const CollapsingHeader = React.memo(
                         style={[styles.indicator, {width: tabW, transform: [{translateX: header.indicatorX}]}]}
                     />
                     {/* سایه ۴ پیکسلی زیر تب‌ها */}
-                    <Animated.View
-                        pointerEvents="none"
-                        style={[styles.shadow, {opacity: header.shadowOpacity}]}
-                    >
-                        <LinearGradient
-                            colors={['rgba(17,24,39,0.14)', 'rgba(17,24,39,0)']}
-                            style={StyleSheet.absoluteFill}
-                        />
+                    <Animated.View pointerEvents="none" style={[styles.shadow, {opacity: header.shadowOpacity}]}>
+                        <LinearGradient colors={['rgba(17,24,39,0.14)', 'rgba(17,24,39,0)']} style={StyleSheet.absoluteFill}/>
                     </Animated.View>
                 </Animated.View>
 
@@ -100,7 +123,7 @@ const styles = StyleSheet.create({
         left: 0,
         right: 0,
         backgroundColor: WHITE,
-        transformOrigin: 'top',
+        overflow: 'hidden',   // این مهم است: برش از پایین
     },
     back: {
         position: 'absolute',
@@ -116,8 +139,18 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         alignItems: 'flex-end',
         transformOrigin: 'right center',
+        color: 'rgba(17,24,39,0.03)',
+
     },
-    titleText: {fontSize: 22, fontWeight: '800', color: colors.text, textAlign: 'left'},
+    titleText: {
+        fontSize: 20,
+        fontWeight: '800',
+        color: colors.text,
+        textAlign: 'left',
+        textShadowColor: 'rgba(17,24,39,0.6)',
+        textShadowOffset: { width: 0, height: 0 },
+        textShadowRadius: 1,
+    },
     tabs: {position: 'absolute', top: 0, left: 0, right: 0, height: TABS_H},
     tabsRow: {flex: 1, flexDirection: 'row'},
     tabBtn: {flex: 1, alignItems: 'center', justifyContent: 'center'},

@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useRef } from 'react';
-import { Animated, useWindowDimensions } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {useCallback, useMemo, useRef} from 'react';
+import {Animated, useWindowDimensions} from 'react-native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 export const HEADER_H = 56;
 export const TABS_H = 40;
@@ -11,8 +11,8 @@ export const BACK_W = 44;
 const BACK_ICON = 28;
 const TITLE_RIGHT = 20; // فاصله عنوان از لبه راست در حالت باز
 const TITLE_GAP = 8; // فاصله عنوان تا آیکون back در حالت بسته
-const TITLE_H = 40;
-const TITLE_BOTTOM_GAP = 12;
+const TITLE_H = 32;
+const TITLE_BOTTOM_GAP = 0;
 
 // وقتی عنوان کنار آیکون back می‌ایستد، لبه راستش این‌قدر از لبه راست صفحه فاصله دارد
 const TITLE_END_RIGHT = BACK_RIGHT + BACK_ICON + TITLE_GAP;
@@ -20,17 +20,17 @@ const TITLE_DX = TITLE_RIGHT - TITLE_END_RIGHT; // منفی = حرکت به چپ
 
 export default function useCollapsingHeader(tabCount) {
     const insets = useSafeAreaInsets();
-    const { width, height } = useWindowDimensions();
+    const {width, height} = useWindowDimensions();
     const scrollY = useRef(new Animated.Value(0)).current;
     const tabIndex = useRef(new Animated.Value(0)).current;
 
     const onScroll = useMemo(
-        () => Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true }),
+        () => Animated.event([{nativeEvent: {contentOffset: {y: scrollY}}}], {useNativeDriver: true}),
         [scrollY]
     );
 
     const animateToTab = useCallback(
-        (i) => Animated.timing(tabIndex, { toValue: i, duration: 220, useNativeDriver: true }).start(),
+        (i) => Animated.timing(tabIndex, {toValue: i, duration: 220, useNativeDriver: true}).start(),
         [tabIndex]
     );
 
@@ -44,14 +44,13 @@ export default function useCollapsingHeader(tabCount) {
         const titleEnd = insets.top + (HEADER_H - TITLE_H) / 2;
         const titleD = titleStart - titleEnd;
         const tabW = width / tabCount;
-        const range = Array.from({ length: tabCount }, (_, i) => i);
+        const range = Array.from({length: tabCount}, (_, i) => i);
 
         // gradient از بالای صفحه تا پایین تب‌ها؛ با اسکرول فشرده می‌شود تا پایین تب‌ها بماند
         const gradH = tabsStart + TABS_H;
-        const gradEndScale = (headerBottom + TABS_H) / gradH;
 
         const clamp = (input, output) =>
-            scrollY.interpolate({ inputRange: input, outputRange: output, extrapolate: 'clamp' });
+            scrollY.interpolate({inputRange: input, outputRange: output, extrapolate: 'clamp'});
 
         return {
             insets,
@@ -69,9 +68,12 @@ export default function useCollapsingHeader(tabCount) {
             titleY: clamp([0, titleD], [titleStart, titleEnd]),
             titleX: clamp([0, titleD], [0, TITLE_DX]),
             titleScale: clamp([0, titleD], [TITLE_SCALE, 1]),
-            gradScaleY: clamp([0, tabsD], [1, gradEndScale]),
-            // رنگ gradient محو می‌شود و زیرش سفید کامل دیده می‌شود
-            gradOpacity: clamp([0, tabsD], [1, 0]),
+            // کانتینر بک‌گراند به اندازه tabsD بالا می‌رود (لبه پایینش بالا می‌آید)
+            bgY: clamp([0, tabsD], [0, -tabsD]),
+            // تصویر داخل کانتینر برعکس حرکت می‌کند تا روی صفحه ثابت بماند
+            bgImgY: clamp([0, tabsD], [0, tabsD]),
+            // کل بک‌گراند با اسکرول از ۱ به ۰ می‌رسد
+            bgOpacity: clamp([0, tabsD], [1, 0]),
             // سایه فقط در لحظه رسیدن تب‌ها به هدر ظاهر می‌شود
             shadowOpacity: clamp([Math.max(0, tabsD - 24), tabsD], [0, 1]),
             indicatorX: tabIndex.interpolate({
