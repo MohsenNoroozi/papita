@@ -11,7 +11,8 @@ import {useProgress} from '@/context/ProgressContext';
 import {useSettings} from '@/context/SettingsContext';
 import {useRefresh} from '@/context/RefreshContext';
 import {getDueWords, countBoxes} from '@/leitner';
-import BoxesOverview from '@/components/BoxesOverview';
+import CollectionRow from '@/components/CollectionRow';
+import {isRelevant} from '@/leitner';
 import {colors} from '@/theme';
 import Button from '@/components/Button';
 import {inspectStorage} from '@/storage';
@@ -32,7 +33,7 @@ const HERO_HEIGHT = Math.max(300, height * 0.4);
 export default function Home() {
     const router = useRouter();
     const insets = useSafeAreaInsets();
-    const {words} = useCatalog();
+    const {words, sources, collections, getWordsOfSource} = useCatalog();
     const {refreshing, refreshAll} = useRefresh();
     const {level} = useSettings();
     const {profile} = useProfile();
@@ -56,6 +57,24 @@ export default function Home() {
             boxes,
         };
     }, [words, progress, level]);
+
+    const collectionRows = useMemo(() => {
+        const allRows = sources.map((source) => {
+            const sourceWords = getWordsOfSource(source.id);
+            const relevant = sourceWords.filter((word) => isRelevant(word, progress, level));
+            return {source, dimmed: sourceWords.length > 0 && relevant.length === 0};
+        });
+        const known = new Set(collections.map((collection) => collection.id));
+        const grouped = collections.map((collection) => ({
+            key: `c${collection.id}`,
+            title: collection.title,
+            rows: allRows.filter((row) => row.source.collectionId === collection.id),
+        }));
+        const orphans = allRows.filter((row) => !known.has(row.source.collectionId));
+        if (orphans.length) grouped.push({key: 'other', title: 'سایر', rows: orphans});
+        return grouped.filter((section) => section.rows.length).slice(0, 3);
+    }, [sources, collections, getWordsOfSource, progress, level]);
+    const openSource = useCallback((id) => router.push(`/source/${id}`), [router]);
 
     if (!ready) {
         return (
@@ -140,23 +159,14 @@ export default function Home() {
 
                 {/* ---------- پایین: آمار ---------- */}
                 <View style={styles.body}>
-                    <View style={styles.boxesSection}>
-                        <Text style={styles.boxesTitle}>جعبه‌های من</Text>
-                        <BoxesOverview
-                            fresh={stats.boxes.fresh}
-                            counts={stats.boxes.counts}
-                            mastered={stats.boxes.mastered}
-                            onSelect={(key) => router.push(`/source/box/${key}`, {
-                                withAnchor: true,
-                            })}
-                        />
-                        <Button
-                            title="منابع"
-                            disabled={stats.fresh === 0}
-                            onPress={() => router.push('/(session)/source')}
-                            style={styles.cardBtn}
-                        />
-                    </View>
+                    {collectionRows.map((section) => <CollectionRow key={section.key} title={section.title} rows={section.rows} onOpenSource={openSource} />)}
+
+                    <Button
+                        title="منابع"
+                        disabled={stats.fresh === 0}
+                        onPress={() => router.push('/(session)/source')}
+                        style={styles.cardBtn}
+                    />
 
                     {__DEV__ && (
                         <View style={styles.dev}>

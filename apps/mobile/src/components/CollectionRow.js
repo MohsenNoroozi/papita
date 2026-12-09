@@ -61,6 +61,6 @@ const styles = StyleSheet.create({
     },
     // direction: 'ltr' => شروع از چپ و اسکرول به راست
     list: { direction: 'ltr' },
-    content: { paddingHorizontal: 20, paddingBottom: 14 }, // جا برای سایه کارت
+    content: { paddingHorizontal: 0, paddingBottom: 14 }, // جا برای سایه کارت
     gap: { width: 12 },
 });

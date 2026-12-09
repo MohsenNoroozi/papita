@@ -74,7 +74,9 @@ export default function SourcesScreen() {
                 }
                 ListEmptyComponent={<Text style={styles.empty}>منبعی پیدا نشد</Text>}
                 renderItem={({ item }) => (
-                    <CollectionRow title={item.title} rows={item.rows} onOpenSource={openSource} />
+                    <View style={styles.wrapper}>
+                        <CollectionRow title={item.title} rows={item.rows} onOpenSource={openSource} />
+                    </View>
                 )}
             />
         </SafeAreaView>
@@ -87,6 +89,7 @@ const styles = StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.bg },
     list: { paddingTop: 8 },
     header: { paddingHorizontal: 20, marginBottom: 16 },
+    wrapper: { paddingHorizontal: 20, marginBottom: 16 },
     pageTitle: { fontSize: 32, fontWeight: '800', color: colors.text, marginBottom: 6 },
     toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     toggleText: { fontSize: 14, color: colors.sub },

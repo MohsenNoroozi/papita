@@ -9,20 +9,27 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/context/AuthContext';
 import { useProfile } from '@/context/ProfileContext';
 import { useProgress } from '@/context/ProgressContext';
+import { useCatalog } from '@/context/CatalogContext';
 import { useSettings } from '@/context/SettingsContext';
 import { LEVELS, levelLabel } from '@/leitner';
 import { colors } from '@/theme';
 import Avatar from '@/components/Avatar';
 import Button from '@/components/Button';
+import BoxesOverview from '@/components/BoxesOverview';
+import { countBoxes } from '@/leitner';
+import { useRouter } from 'expo-router';
 import ScreenHeader from '@/components/ScreenHeader';
 import { useRefresh } from '@/context/RefreshContext';
 
 export default function ProfileScreen() {
+    const router = useRouter();
     const { signOut } = useAuth();
     const { profile, email, updateProfile, uploadAvatar } = useProfile();
-    const { syncNow, pendingCount } = useProgress();
+    const { syncNow, pendingCount, progress } = useProgress();
+    const { words } = useCatalog();
     const { level, setLevel } = useSettings();
     const { refreshing, refreshAll } = useRefresh();
+    const boxStats = countBoxes(words, progress, level);
 
     const [name, setName] = useState(profile?.fullname ?? '');
     const [savingName, setSavingName] = useState(false);
@@ -162,6 +169,16 @@ export default function ProfileScreen() {
                         <Text style={styles.hint}>
                             کلمه‌های پایین‌تر از سطح پیشنهاد نمی‌شوند، ولی کلمه‌های داخل جعبه همچنان مرور می‌شوند
                         </Text>
+                    </View>
+
+                    <View style={styles.card}>
+                        <Text style={styles.label}>جعبه‌های من</Text>
+                        <BoxesOverview
+                            fresh={boxStats.fresh}
+                            counts={boxStats.counts}
+                            mastered={boxStats.mastered}
+                            onSelect={(key) => router.push(`/source/box/${key}`, { withAnchor: true })}
+                        />
                     </View>
 
                     <Pressable onPress={logout} style={styles.logout}>
