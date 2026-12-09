@@ -28,13 +28,10 @@ export default function FloatingBar({ items, safeBottom = true, style }) {
     if (!items || items.length === 0) return null;
 
     return (
-        <View
-            pointerEvents="box-none"
-            style={[styles.outer, { paddingBottom: (safeBottom ? insets.bottom : 0) + FLOATING_BAR_GAP }, style]}
-        >
+        <View style={[styles.outer, { paddingBottom: (safeBottom ? insets.bottom : 0) + FLOATING_BAR_GAP }]}>
             <View style={styles.shadowWrap}>
-                <View style={styles.pill}>
-                    {items.map((it) =>
+                <View style={[styles.pill, style]}>
+                    {items.map(it =>
                         it.render ? (
                             <React.Fragment key={it.key}>{it.render(styles.item)}</React.Fragment>
                         ) : (
@@ -60,7 +57,7 @@ export default function FloatingBar({ items, safeBottom = true, style }) {
 }
 
 const styles = StyleSheet.create({
-    outer: { paddingHorizontal: 20, paddingTop: 6, backgroundColor: 'transparent' },
+    outer: { paddingHorizontal: 20, paddingTop: 0, backgroundColor: 'transparent', zIndex: 99999999999, position: 'absolute', right: 0, left: 0, bottom: 0 },
     shadowWrap: {
         borderRadius: FLOATING_BAR_HEIGHT / 2,
         shadowColor: colors.barShadow,

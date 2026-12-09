@@ -59,5 +59,5 @@ const styles = StyleSheet.create({
     muted: { backgroundColor: 'transparent' },
     disabled: { opacity: 0.4 },
     pressed: { backgroundColor: colors.barPressed },
-    label: { fontSize: 12, fontWeight: '700' },
+    label: { fontSize: 12, fontWeight: '700', color: colors.text },
 });

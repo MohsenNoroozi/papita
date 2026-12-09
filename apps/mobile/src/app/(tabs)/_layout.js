@@ -32,15 +32,6 @@ export default function AppLayout() {
                         ),
                     }}
                 />
-                <Tabs.Screen
-                    name="source"
-                    options={{
-                        title: 'منابع',
-                        tabBarIcon: ({ color, focused }) => (
-                            <Ionicons name={focused ? 'library' : 'library-outline'} size={22} color={color} />
-                        ),
-                    }}
-                />
             </Tabs>
         </BarInsetProvider>
     );

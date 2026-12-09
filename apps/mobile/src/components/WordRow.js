@@ -27,13 +27,6 @@ const WordRow = React.memo(function WordRow({
                 <Text style={styles.fa}>{fa}</Text>
                 {status ? <DueBadge status={status} /> : null}
             </View>
-            {selecting && (
-                <Ionicons
-                    name={selected ? 'checkbox' : 'square-outline'}
-                    size={24}
-                    color={selected ? colors.primary : colors.starEmpty}
-                />
-            )}
         </Pressable>
     );
 });
@@ -46,8 +39,8 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         gap: 12,
         backgroundColor: colors.card,
-        borderRadius: 16,
-        paddingVertical: 8,
+        borderRadius: 8,
+        paddingVertical: 4,
         paddingHorizontal: 12,
         borderWidth: 2,
         borderColor: 'transparent',

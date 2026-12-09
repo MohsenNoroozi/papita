@@ -150,6 +150,12 @@ export default function Home() {
                                 withAnchor: true,
                             })}
                         />
+                        <Button
+                            title="منابع"
+                            disabled={stats.fresh === 0}
+                            onPress={() => router.push('/(session)/source')}
+                            style={styles.cardBtn}
+                        />
                     </View>
 
                     {__DEV__ && (

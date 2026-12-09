@@ -203,7 +203,7 @@ export default function SourceScreen() {
             {isWordsTab && selecting && !menuOpen && (
                 <SelectionBar
                     count={sel.count}
-                    bottom={barSpace + 6}
+                    bottom={barSpace + 52}
                     onSelectAll={() => selectAll(items.map((r) => r.id))}
                     onClear={clearSelection}
                 />
@@ -213,7 +213,8 @@ export default function SourceScreen() {
 
             {isWordsTab && (
                 <FloatingBar
-                    safeBottom={false}
+                    safeBottom={true}
+                    style={{}}
                     items={[
                         {
                             key: 'learn',
@@ -270,5 +271,5 @@ const styles = StyleSheet.create({
     flex: { flex: 1 },
     center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     empty: { fontSize: 16, color: colors.sub, textAlign: 'center', marginTop: 24 },
-    list: { paddingHorizontal: 20, paddingBottom: 8, gap: 4 },
+    list: { paddingHorizontal: 8, paddingVertical: 8, gap: 2 },
 });

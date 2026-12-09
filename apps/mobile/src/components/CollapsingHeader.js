@@ -32,12 +32,8 @@ const CollapsingHeader = React.memo(
                     ]}
                 >
                     {/* لایه تصویر: با اسکرول از ۱ به ۰ می‌رسد و زیرش سفید کانتینر دیده می‌شود */}
-                    <Animated.View
-                        style={[StyleSheet.absoluteFill, {opacity: header.bgOpacity}]}
-                    >
-                        <Animated.View
-                            style={{width, height: header.gradH, transform: [{translateY: header.bgImgY}]}}
-                        >
+                    <Animated.View style={[StyleSheet.absoluteFill, {opacity: header.bgOpacity}]}>
+                        <Animated.View style={{width, height: header.gradH, transform: [{translateY: header.bgImgY}]}}>
                             {imageUrl ? (
                                 <Image
                                     source={{uri: resolveAvatarUrl(imageUrl)}}
