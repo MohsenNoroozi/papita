@@ -51,6 +51,7 @@ export function CatalogProvider({ children }) {
             ready: false,
             words: [],
             sources: [],
+            collections: [],          // ← جدید
             getSource: () => undefined,
             getWordsOfSource: () => [],
         };
@@ -77,11 +78,14 @@ export function CatalogProvider({ children }) {
         const sources = Object.values(cat.sources).sort((a, b) => (a.position ?? 0) - (b.position ?? 0) || a.id - b.id);
         const sm = new Map(sources.map((s) => [s.id, s]));
 
+        const collections = Object.values(cat.collections ?? {}).sort((a, b) => a.id - b.id);
+
         return {
             ...base,
             ready: true,
             words,
             sources,
+            collections,
             getSource: (id) => sm.get(id),
             getWordsOfSource: (id) => bySource.get(id) ?? [],
         };
