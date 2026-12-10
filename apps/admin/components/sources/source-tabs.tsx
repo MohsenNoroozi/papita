@@ -1,7 +1,6 @@
 "use client"
 
-import Link from "next/link"
-import { useSelectedLayoutSegment } from "next/navigation"
+import { useRouter, useSelectedLayoutSegment } from "next/navigation"
 import { cn } from "@/lib/utils"
 
 const TABS = [
@@ -13,6 +12,7 @@ const TABS = [
 export function SourceTabs({ sourceId }: { sourceId: number }) {
     // segment فعال زیر layout منبع: "words" | "media" | "settings" (صفحهٔ هر مدیا هم تب «مدیا» را فعال نگه می‌دارد)
     const active = useSelectedLayoutSegment()
+    const router = useRouter()
 
     return (
         <nav aria-label="بخش‌های منبع" className="border-t">
@@ -21,8 +21,11 @@ export function SourceTabs({ sourceId }: { sourceId: number }) {
                     const isActive = active === segment
                     return (
                         <li key={segment}>
-                            <Link
-                                href={`/sources/${sourceId}/${segment}`}
+                            <button
+                                type="button"
+                                onClick={() => router.replace(`/sources/${sourceId}/${segment}`)}
+                                role="link"
+                                tabIndex={0}
                                 aria-current={isActive ? "page" : undefined}
                                 className={cn(
                                     "relative block px-5 py-3 text-sm text-foreground/80 transition-colors hover:text-brand-deep",
@@ -31,7 +34,7 @@ export function SourceTabs({ sourceId }: { sourceId: number }) {
                                 )}
                             >
                                 {label}
-                            </Link>
+                            </button>
                         </li>
                     )
                 })}
