@@ -13,14 +13,20 @@ const ALL_KEYS = [
     'seen_v1',
     'settings_v1',
     'catalog_v1',
+    'catalog_v2',
     'outbox_v1',
     'progress_since_v1',
     'profile_v1',
 ];
 
+// منابع دریافت‌شده هر کدام در یک کلید جدا (source_v1:<id>) ذخیره می‌شوند
+const SOURCE_PREFIX = 'source_v1:';
+
 export async function wipeLocal() {
     try {
-        await AsyncStorage.multiRemove(ALL_KEYS);
+        const keys = await AsyncStorage.getAllKeys();
+        const sourceKeys = keys.filter((k) => k.startsWith(SOURCE_PREFIX));
+        await AsyncStorage.multiRemove([...ALL_KEYS, ...sourceKeys]);
     } catch {}
 }
 

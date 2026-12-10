@@ -1,7 +1,6 @@
 import React from 'react';
 import {useFonts} from 'expo-font';
 import { View, ActivityIndicator, StyleSheet, I18nManager } from 'react-native';
-import Text from '@/components/AppText';
 import {Stack} from 'expo-router';
 import {AuthProvider, useAuth} from '@/context/AuthContext';
 import {SettingsProvider} from '@/context/SettingsContext';
@@ -10,35 +9,21 @@ import {CatalogProvider, useCatalog} from '@/context/CatalogContext';
 import {ProfileProvider} from '@/context/ProfileContext';
 import {RefreshProvider} from '@/context/RefreshContext';
 import LoginScreen from '@/components/LoginScreen';
-import Button from '@/components/Button';
 import {colors} from '@/theme';
 
 // این برنامه فارسی‌محور است؛ جهت RTL را پیش از رندر مسیرها فعال می‌کنیم.
 I18nManager.allowRTL(true);
 I18nManager.forceRTL(true);
 
-// تا کاتالوگ برای بار اول از سرور نیامده، اپ نمایش داده نمی‌شود
+// فقط تا خواندن نسخه محلی (بدون اینترنت) صبر می‌کنیم؛ هیچ منبعی خودکار دریافت نمی‌شود
 function CatalogGate({children}) {
-    const {ready, status, retry} = useCatalog();
-    const {signOut} = useAuth();
+    const {ready} = useCatalog();
 
     if (ready) return children;
 
     return (
         <View style={styles.center}>
-            {status === 'loading' ? (
-                <ActivityIndicator size="large"/>
-            ) : (
-                <>
-                    <Text style={styles.text}>
-                        {status === 'error'
-                            ? 'برای دریافت کلمات، بار اول باید به اینترنت وصل باشی'
-                            : 'هنوز کلمه‌ای روی سرور وجود ندارد'}
-                    </Text>
-                    <Button title="تلاش دوباره" onPress={retry} style={styles.btn}/>
-                    <Button title="خروج از حساب" variant="ghost" onPress={signOut} style={styles.btn}/>
-                </>
-            )}
+            <ActivityIndicator size="large"/>
         </View>
     );
 }

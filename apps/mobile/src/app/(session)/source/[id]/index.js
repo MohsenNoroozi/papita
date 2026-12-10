@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Animated, Pressable, StyleSheet, View } from 'react-native';
 import Text from '@/components/AppText';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 
@@ -15,7 +15,9 @@ import ScreenHeader from '@/components/ScreenHeader';
 import SelectionBar from '@/components/SelectionBar';
 import FloatingBar, { useFloatingBarSpace } from '@/components/FloatingBar';
 import DeckSizeMenu from '@/components/DeckSizeMenu';
-import useSourceMedia from '@/hooks/useSourceMedia';
+import { Ionicons } from '@expo/vector-icons';
+import Button from '@/components/Button';
+import ProgressBar from '@/components/ProgressBar';
 import MediaRow from '@/components/media/MediaRow';
 import WordRow from '@/components/WordRow';
 import Notification from '@/components/Notification';
@@ -31,7 +33,7 @@ export default function SourceScreen() {
     const router = useRouter();
     const { id } = useLocalSearchParams();
     const sourceId = Number(id);
-    const { getSource, getWordsOfSource } = useCatalog();
+    const { getSource, getWordsOfSource, getMediaOfSource, downloadSource } = useCatalog();
     const source = getSource(sourceId);
     const words = useMemo(() => getWordsOfSource(sourceId), [getWordsOfSource, sourceId]);
 
@@ -48,7 +50,25 @@ export default function SourceScreen() {
 
     const { clear: clearSelection, toggle, selectAll } = sel;
 
-    const media = useSourceMedia(sourceId, tab === 1);
+    // مدیاها از نسخه محلی منبع می‌آیند (آفلاین)
+    const mediaItems = useMemo(() => getMediaOfSource(sourceId), [getMediaOfSource, sourceId]);
+
+    // دریافت اطلاعات منبع (فقط وقتی هنوز دریافت نشده)
+    const [dl, setDl] = useState({ busy: false, progress: 0 });
+    const onDownload = async () => {
+        if (dl.busy) return;
+        setDl({ busy: true, progress: 0 });
+        try {
+            const res = await downloadSource(sourceId, (p) => setDl({ busy: true, progress: p }));
+            if (!res.ok) Alert.alert('محتوایی وجود ندارد', 'برای این منبع هنوز واژه یا مدیایی ثبت نشده است.');
+        } catch (e) {
+            console.log('Error')
+            console.warn('source download failed:', e);
+            Alert.alert('دریافت نشد', 'اتصال به سرور برقرار نشد یا دریافت کامل نشد. اینترنت را بررسی کن و دوباره تلاش کن.');
+        } finally {
+            setDl({ busy: false, progress: 0 });
+        }
+    };
     const onOpenMedia = useCallback((mid) => router.push(`/(session)/media?id=${mid}`), [router]);
     const renderMediaItem = useCallback(
         ({ item }) => (
@@ -129,6 +149,33 @@ export default function SourceScreen() {
         );
     }
 
+    // ---------- منبع هنوز دریافت نشده: نه واژه‌ای دارد نه مدیایی ----------
+    if (words.length === 0 && mediaItems.length === 0) {
+        return (
+            <View style={[styles.screen, { paddingTop: header.insets.top }]}>
+                <ScreenHeader title={source.title} />
+                <View style={[styles.center, styles.downloadWrap]}>
+                    <Ionicons name="cloud-download-outline" size={64} color={colors.primary} />
+                    <Text style={styles.downloadHint}>
+                        اطلاعات این منبع را یک‌بار دریافت کن. بعد از آن بدون اینترنت هم کار می‌کند.
+                    </Text>
+                    {dl.busy ? (
+                        <View style={styles.progressWrap}>
+                            <ProgressBar value={dl.progress} />
+                            <Text style={styles.downloadHint}>{`${Math.round(dl.progress * 100)}٪`}</Text>
+                        </View>
+                    ) : null}
+                    <Button
+                        title={dl.busy ? 'در حال دریافت...' : 'دریافت اطلاعات'}
+                        disabled={dl.busy}
+                        onPress={onDownload}
+                        style={styles.downloadBtn}
+                    />
+                </View>
+            </View>
+        );
+    }
+
     // ---------- دکمه‌ها ----------
     const learnCount = selecting ? Math.min(25, sel.count) : Math.min(deckSize, learnableCount);
     const reviewCount = selecting ? sel.count : dueCount;
@@ -163,8 +210,8 @@ export default function SourceScreen() {
         <View style={styles.screen}>
             <Animated.FlatList
                 style={styles.flex}
-                data={isWordsTab ? items : media.items}
-                extraData={isWordsTab ? selected : media.items}
+                data={isWordsTab ? items : mediaItems}
+                extraData={isWordsTab ? selected : mediaItems}
                 keyExtractor={keyExtractor}
                 renderItem={isWordsTab ? renderItem : renderMediaItem}
                 initialNumToRender={12}
@@ -178,14 +225,8 @@ export default function SourceScreen() {
                     { paddingTop: header.listTop, minHeight: header.listMinHeight },
                 ]}
                 ListEmptyComponent={
-                    <Text style={styles.empty} onPress={!isWordsTab && media.status === 'error' ? media.reload : undefined}>
-                        {isWordsTab
-                            ? 'کلمه‌ای برای این منبع پیدا نشد'
-                            : media.status === 'error'
-                                ? 'مدیا بارگذاری نشد. برای تلاش دوباره لمس کن'
-                                : media.status === 'ok'
-                                    ? 'برای این منبع هنوز مدیایی ثبت نشده'
-                                    : 'در حال بارگذاری...'}
+                    <Text style={styles.empty}>
+                        {isWordsTab ? 'کلمه‌ای برای این منبع پیدا نشد' : 'برای این منبع هنوز مدیایی ثبت نشده'}
                     </Text>
                 }
             />
@@ -272,4 +313,8 @@ const styles = StyleSheet.create({
     center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     empty: { fontSize: 16, color: colors.sub, textAlign: 'center', marginTop: 24 },
     list: { paddingHorizontal: 8, paddingVertical: 8, gap: 2 },
+    downloadWrap: { paddingHorizontal: 24, gap: 12 },
+    downloadHint: { fontSize: 15, color: colors.sub, textAlign: 'center' },
+    progressWrap: { alignSelf: 'stretch', paddingHorizontal: 24, gap: 8 },
+    downloadBtn: { alignSelf: 'stretch', marginTop: 12 },
 });

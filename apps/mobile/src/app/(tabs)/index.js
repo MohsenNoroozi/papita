@@ -33,7 +33,7 @@ const HERO_HEIGHT = Math.max(300, height * 0.4);
 export default function Home() {
     const router = useRouter();
     const insets = useSafeAreaInsets();
-    const {words, sources, collections, getWordsOfSource} = useCatalog();
+    const {words, sources, collections, getWordsOfSource, isDownloaded} = useCatalog();
     const {refreshing, refreshAll} = useRefresh();
     const {level} = useSettings();
     const {profile} = useProfile();
@@ -62,7 +62,7 @@ export default function Home() {
         const allRows = sources.map((source) => {
             const sourceWords = getWordsOfSource(source.id);
             const relevant = sourceWords.filter((word) => isRelevant(word, progress, level));
-            return {source, dimmed: sourceWords.length > 0 && relevant.length === 0};
+            return {source, downloaded: isDownloaded(source.id), dimmed: sourceWords.length > 0 && relevant.length === 0};
         });
         const known = new Set(collections.map((collection) => collection.id));
         const grouped = collections.map((collection) => ({
@@ -73,7 +73,7 @@ export default function Home() {
         const orphans = allRows.filter((row) => !known.has(row.source.collectionId));
         if (orphans.length) grouped.push({key: 'other', title: 'سایر', rows: orphans});
         return grouped.filter((section) => section.rows.length).slice(0, 3);
-    }, [sources, collections, getWordsOfSource, progress, level]);
+    }, [sources, collections, getWordsOfSource, isDownloaded, progress, level]);
     const openSource = useCallback((id) => router.push(`/source/${id}`), [router]);
 
     if (!ready) {
@@ -146,7 +146,7 @@ export default function Home() {
                             </View>
                         </View>
                         <Text style={styles.cardSub} numberOfLines={2}>
-                            {stats.fresh > 0 ? 'کلمه جدید منتظر توست' : 'همه را یاد گرفتی 🎉'}
+                            {stats.fresh > 0 ? 'کلمه جدید منتظر توست' : words.length === 0 ? 'ابتدا یک منبع دریافت کن' : 'همه را یاد گرفتی 🎉'}
                         </Text>
                         <Button
                             title="شروع"
@@ -161,9 +161,15 @@ export default function Home() {
                 <View style={styles.body}>
                     {collectionRows.map((section) => <CollectionRow key={section.key} title={section.title} rows={section.rows} onOpenSource={openSource} />)}
 
+                    {collectionRows.length === 0 && (
+                        <View style={styles.emptyBox}>
+                            <Ionicons name="cloud-download-outline" size={40} color={colors.sub}/>
+                            <Text style={styles.emptyText}>هنوز هیچ منبعی دریافت نکرده‌ای. از بخش منابع یک منبع را دریافت کن.</Text>
+                        </View>
+                    )}
+
                     <Button
                         title="منابع"
-                        disabled={stats.fresh === 0}
                         onPress={() => router.push('/(session)/source')}
                         style={styles.cardBtn}
                     />
@@ -256,6 +262,8 @@ const styles = StyleSheet.create({
 
     // --- body ---
     body: {paddingHorizontal: 20, paddingTop: 18, gap: 12},
+    emptyBox: {alignItems: 'center', gap: 8, paddingVertical: 12},
+    emptyText: {fontSize: 14, color: colors.sub, textAlign: 'center'},
     stat: {flex: 1, backgroundColor: colors.card, borderRadius: 18, padding: 16, alignItems: 'center', gap: 2},
     boxesSection: {gap: 8},
     boxesTitle: {fontSize: 15, fontWeight: '700', color: colors.text, textAlign: 'right'},

@@ -30,6 +30,7 @@ export default function CollectionRow({ title, rows, onOpenSource }) {
                         title={item.source.title}
                         imageUrl={item.source.image_url}
                         dimmed={item.dimmed}
+                        downloaded={item.downloaded}
                         onPress={onOpenSource}
                     />
                 )}
