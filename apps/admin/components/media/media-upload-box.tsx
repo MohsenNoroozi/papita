@@ -1,13 +1,12 @@
 "use client"
 
-import { useRef, useState, useTransition, type ChangeEvent, type DragEvent, type KeyboardEvent } from "react"
-import { toast } from "sonner"
+import {useRef, useState, useTransition, type ChangeEvent, type DragEvent, type KeyboardEvent} from "react"
+import {toast} from "sonner"
 
-import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
-import { createClient } from "@/lib/supabase/client"
-import { MEDIA_BUCKET, MEDIA_FILE_MAX_BYTES, mediaTypeFromMime, type MediaType } from "@/lib/media"
-import { commitMediaUpload, createMediaUploadUrl, removeMediaFile } from "@/app/(admin)/media/[id]/actions"
+import {Button} from "@/components/ui/button"
+import {createClient} from "@/lib/supabase/client"
+import {MEDIA_BUCKET, MEDIA_FILE_MAX_BYTES, mediaTypeFromMime, type MediaType} from "@/lib/media"
+import {commitMediaUpload, createMediaUploadUrl, removeMediaFile} from "@/app/(admin)/media/[id]/actions"
 
 type Props = {
     mediaId: number
@@ -15,7 +14,7 @@ type Props = {
     fileUrl: string | null
 }
 
-export function MediaUploadBox({ mediaId, type, fileUrl }: Props) {
+export function MediaUploadBox({mediaId, type, fileUrl}: Props) {
     const inputRef = useRef<HTMLInputElement>(null)
     const [dragging, setDragging] = useState(false)
     const [pending, startTransition] = useTransition()
@@ -43,9 +42,9 @@ export function MediaUploadBox({ mediaId, type, fileUrl }: Props) {
             }
 
             // آپلود مستقیم به Storage؛ فایل از Server Action عبور نمی‌کند
-            const { error } = await createClient()
+            const {error} = await createClient()
                 .storage.from(MEDIA_BUCKET)
-                .uploadToSignedUrl(target.path, target.token, file, { contentType: file.type })
+                .uploadToSignedUrl(target.path, target.token, file, {contentType: file.type})
             if (error) {
                 toast.error("آپلود فایل ناموفق بود")
                 return
@@ -86,54 +85,57 @@ export function MediaUploadBox({ mediaId, type, fileUrl }: Props) {
     }
 
     return (
-        <Card className="shadow-none">
-            <CardContent className="space-y-4">
-                <input
-                    ref={inputRef}
-                    type="file"
-                    accept="audio/*,video/*"
-                    className="sr-only"
-                    tabIndex={-1}
-                    onChange={handleChange}
-                />
+        <>
+            <input
+                ref={inputRef}
+                type="file"
+                accept="audio/*,video/*"
+                className="sr-only"
+                tabIndex={-1}
+                onChange={handleChange}
+            />
 
-                {fileUrl ? (
-                    type === "video" ? (
-                        <video key={fileUrl} src={fileUrl} controls preload="metadata" className="block aspect-video max-h-80 w-full max-w-full rounded-2xl bg-black object-contain" />
-                    ) : (
-                        <audio key={fileUrl} src={fileUrl} controls preload="metadata" className="block w-full max-w-full" />
-                    )
-                ) : (
-                    <div
-                        role="button"
-                        tabIndex={pending ? -1 : 0}
-                        aria-disabled={pending}
-                        aria-label="برای آپلود فایل کلیک کنید یا فایل را اینجا رها کنید"
-                        onClick={() => !pending && inputRef.current?.click()}
-                        onKeyDown={handleKeyDown}
-                        onDragEnter={(e) => {
-                            e.preventDefault()
-                            if (!pending) setDragging(true)
-                        }}
-                        onDragOver={(e) => e.preventDefault()}
-                        onDragLeave={(e) => {
-                            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false)
-                        }}
-                        onDrop={handleDrop}
-                        className={`flex ${type === "video" ? "aspect-video" : "h-14"} w-full cursor-pointer items-center justify-center rounded-2xl border-2 border-dashed px-4 text-center text-sm text-muted-foreground outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/30 ${dragging ? "border-brand-deep bg-brand-deep/5" : "hover:bg-muted/50"} ${pending ? "pointer-events-none opacity-60" : ""}`}
-                    >
-                        {pending ? "در حال آپلود..." : dragging ? "فایل را رها کنید" : "برای آپلود کلیک کنید یا فایل را اینجا بکشید"}
+            {fileUrl ? (
+                <>
+                    {type === "video"
+                        ? (<video key={fileUrl} src={fileUrl} controls preload="metadata"
+                                  className="block aspect-video max-h-40 w-full max-w-full rounded-2xl bg-black object-contain"/>)
+                        : (<audio key={fileUrl} src={fileUrl} controls preload="metadata"
+                                  className="block w-full max-w-full"/>)
+                    }
+                    <div className="flex gap-2">
+                        <Button type="button" className="min-w-0 flex-1 bg-brand-deep" disabled={pending}
+                                onClick={() => inputRef.current?.click()}>
+                            {pending ? "در حال آپلود..." : fileUrl ? "جایگزینی فایل" : "آپلود فایل"}
+                        </Button>
+                        <Button type="button" variant="destructive" className="min-w-0 flex-1"
+                                disabled={pending || !fileUrl} onClick={handleRemove}>
+                            حذف فایل
+                        </Button>
                     </div>
-                )}
-                <div className="flex gap-2">
-                    <Button type="button" className="min-w-0 flex-1 bg-brand-deep" disabled={pending} onClick={() => inputRef.current?.click()}>
-                        {pending ? "در حال آپلود..." : fileUrl ? "جایگزینی فایل" : "آپلود فایل"}
-                    </Button>
-                    <Button type="button" variant="destructive" className="min-w-0 flex-1" disabled={pending || !fileUrl} onClick={handleRemove}>
-                        حذف فایل
-                    </Button>
+                </>
+            ) : (
+                <div
+                    role="button"
+                    tabIndex={pending ? -1 : 0}
+                    aria-disabled={pending}
+                    aria-label="برای آپلود فایل کلیک کنید یا فایل را اینجا رها کنید"
+                    onClick={() => !pending && inputRef.current?.click()}
+                    onKeyDown={handleKeyDown}
+                    onDragEnter={(e) => {
+                        e.preventDefault()
+                        if (!pending) setDragging(true)
+                    }}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDragLeave={(e) => {
+                        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false)
+                    }}
+                    onDrop={handleDrop}
+                    className={`flex h-24 w-full cursor-pointer items-center justify-center rounded-2xl border-2 border-dashed px-4 text-center text-sm text-muted-foreground outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/30 ${dragging ? "border-brand-deep bg-brand-deep/5" : "hover:bg-muted/50"} ${pending ? "pointer-events-none opacity-60" : ""}`}
+                >
+                    {pending ? "در حال آپلود..." : dragging ? "فایل را رها کنید" : "برای آپلود کلیک کنید یا فایل را اینجا بکشید"}
                 </div>
-            </CardContent>
-        </Card>
+            )}
+        </>
     )
 }
