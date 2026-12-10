@@ -24,6 +24,7 @@ import {Textarea} from "@/components/ui/textarea"
 import {cn} from "@/lib/utils"
 import {createPhrase, deletePhrase, updatePhrase, type PhraseInput} from "@/app/(admin)/media/[id]/sentences/actions"
 import {ImportPhrasesDialog} from "@/components/media/import-phrases-dialog"
+import {MediaUploadBox} from "@/components/media/media-upload-box"
 
 import type {MediaType} from "@/lib/media"
 import type {ImportedPhrase} from "@/lib/import-phrases"
@@ -545,123 +546,133 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
             <div className="flex min-w-0 flex-col gap-4 self-start" dir="ltr">
                 <Card className="flex min-w-0 flex-col overflow-hidden py-0 shadow-none">
                     <CardContent className="flex flex-col gap-4 p-4">
-                        <div className={cn("overflow-hidden rounded-xl", mediaType === "video" ? "bg-black" : "border bg-muted/30 p-3")} dir="rtl">
-                            {mediaUrl ? mediaType === "video" ? (
-                                <VideoPlayer>
-                                    <VideoSkin style={{width: "100%", aspectRatio: "16 / 9"}}>
-                                        <Video
-                                            ref={mediaRef as React.RefObject<HTMLVideoElement>}
-                                            src={mediaUrl}
-                                            playsInline
-                                            preload="metadata"
-                                            onPlay={() => setIsPlaying(true)}
-                                            onPause={() => setIsPlaying(false)}
-                                            onError={() => setSaveError("پخش فایل مدیا ممکن نیست")}/>
-                                    </VideoSkin>
-                                </VideoPlayer>
-                            ) : (
-                                <AudioPlayer>
-                                    <AudioSkin
-                                        style={{width: "100%"}}
-                                        className="[&_.audio-seek-button]:hidden [&_.audio-controls-end]:hidden"
-                                    >
-                                        <Audio
-                                            ref={mediaRef as React.RefObject<HTMLAudioElement>}
-                                            src={mediaUrl}
-                                            preload="metadata"
-                                            onPlay={() => setIsPlaying(true)}
-                                            onPause={() => setIsPlaying(false)}
-                                            onError={() => setSaveError("پخش فایل مدیا ممکن نیست")}
-                                            style={{width: "100%"}}
-                                        />
-                                    </AudioSkin>
-                                </AudioPlayer>
-                            ) : (
-                                <div className="flex h-40 items-center justify-center text-sm text-white/70">فایلی برای پخش ثبت نشده است</div>
-                            )}
-                        </div>
-                        <div className="flex min-w-0 items-center gap-3 justify-center">
-                            <Button type="button" variant={loopSelected ? "secondary" : "outline"} size="icon"
-                                    className={cn("shrink-0", loopSelected && "inset-shadow-sm ring-1 ring-primary/20")}
-                                    onClick={toggleLoopMode} aria-pressed={loopSelected} data-shortcut="L"
-                                    aria-label={loopSelected ? "تکرار عبارت انتخاب‌شده فعال" : "پخش پیوسته فعال"}
-                                    title={`${loopSelected ? "فقط عبارت انتخاب‌شده" : "پخش پیوسته"} · L`}><HugeiconsIcon
-                                icon={RepeatIcon} size={18}/></Button>
-                            <Button type="button" size="icon-sm" variant="outline" disabled={!activeDraft}
-                                    onClick={() => seekToField('start')} data-shortcut="S" aria-label=" رفتن  به زمان شروع عبارت"
-                                    title="رفتن به زمان شروع عبارت · S">
-                                <HugeiconsIcon icon={ArrowLeftToLineIcon} size={16}/>
-                            </Button>
-                            <Button
-                                type="button" variant="outline" size="icon-sm"
-                                className="touch-none select-none"
-                                onPointerDown={(e) => {
-                                    if (e.button !== 0) return
-                                    e.preventDefault()
-                                    startPlayerStep(-1)
-                                }}
-                                onPointerUp={stopPlayerStep}
-                                onPointerLeave={stopPlayerStep}
-                                onPointerCancel={stopPlayerStep}
-                                onKeyDown={e => {
-                                    if ((e.key === " " || e.key === "Enter") && !e.repeat) startPlayerStep(-1)
-                                }}
-                                onKeyUp={(e) => {
-                                    if (e.key === " " || e.key === "Enter") stopPlayerStep()
-                                }}
-                                onBlur={stopPlayerStep}
-                                data-shortcut="ArrowLeft"
-                                disabled={!mediaUrl} aria-label="یک فریم به عقب" title="یک فریم به عقب"
-                            >
-                                <HugeiconsIcon icon={ArrowLeft04Icon} size={17}/>
-                            </Button>
-                            <Button
-                                type="button" variant="secondary" size="lg"
-                                disabled={!mediaUrl}
-                                onClick={togglePlayback} data-shortcut="Space"
-                                aria-label={isPlaying ? "مکث" : "پخش"}
-                                title="پخش / مکث · Space"
-                            >
-                                <HugeiconsIcon icon={isPlaying ? PauseIcon : PlayIcon} size={32}/>
-                            </Button>
-                            <Button
-                                type="button" variant="outline" size="icon-sm"
-                                className="touch-none select-none"
-                                onPointerDown={e => {
-                                    if (e.button !== 0) return
-                                    e.preventDefault()
-                                    startPlayerStep(1)
-                                }}
-                                onPointerUp={stopPlayerStep}
-                                onPointerLeave={stopPlayerStep}
-                                onPointerCancel={stopPlayerStep}
-                                onKeyDown={(e) => {
-                                    if ((e.key === " " || e.key === "Enter") && !e.repeat) startPlayerStep(1)
-                                }}
-                                onKeyUp={(e) => {
-                                    if (e.key === " " || e.key === "Enter") stopPlayerStep()
-                                }}
-                                onBlur={stopPlayerStep}
-                                data-shortcut="ArrowRight"
-                                disabled={!mediaUrl} aria-label="یک فریم به جلو" title="یک فریم به جلو"
-                            >
-                                <HugeiconsIcon icon={ArrowRight04Icon} size={17}/>
-                            </Button>
-                            <Button type="button" size="icon-sm" variant="outline" disabled={!activeDraft}
-                                    onClick={() => seekToField('end')} data-shortcut="E" aria-label="رفتن پلیر به زمان پایان"
-                                    title="رفتن پلیر به زمان پایان · E">
-                                <HugeiconsIcon icon={ArrowRightToLineIcon} size={16}/>
-                            </Button>
+                        {
+                            mediaUrl ? (
+                                <>
+                                    <div
+                                        className={cn("overflow-hidden rounded-xl", mediaType === "video" ? "bg-black" : "border bg-muted/30 p-3")}
+                                        dir="rtl">
+                                        {mediaType === "video" ? (
+                                            <VideoPlayer>
+                                                <VideoSkin style={{width: "100%", aspectRatio: "16 / 9"}}>
+                                                    <Video
+                                                        ref={mediaRef as React.RefObject<HTMLVideoElement>}
+                                                        src={mediaUrl}
+                                                        playsInline
+                                                        preload="metadata"
+                                                        onPlay={() => setIsPlaying(true)}
+                                                        onPause={() => setIsPlaying(false)}
+                                                        onError={() => setSaveError("پخش فایل مدیا ممکن نیست")}/>
+                                                </VideoSkin>
+                                            </VideoPlayer>
+                                        ) : (
+                                            <AudioPlayer>
+                                                <AudioSkin
+                                                    style={{width: "100%"}}
+                                                    className="[&_.audio-seek-button]:hidden [&_.audio-controls-end]:hidden"
+                                                >
+                                                    <Audio
+                                                        ref={mediaRef as React.RefObject<HTMLAudioElement>}
+                                                        src={mediaUrl}
+                                                        preload="metadata"
+                                                        onPlay={() => setIsPlaying(true)}
+                                                        onPause={() => setIsPlaying(false)}
+                                                        onError={() => setSaveError("پخش فایل مدیا ممکن نیست")}
+                                                        style={{width: "100%"}}
+                                                    />
+                                                </AudioSkin>
+                                            </AudioPlayer>
+                                        )}
+                                    </div>
+                                    <div className="flex min-w-0 items-center gap-3 justify-center">
+                                        <Button type="button" variant={loopSelected ? "secondary" : "outline"}
+                                                size="icon"
+                                                className={cn("shrink-0", loopSelected && "inset-shadow-sm ring-1 ring-primary/20")}
+                                                onClick={toggleLoopMode} aria-pressed={loopSelected} data-shortcut="L"
+                                                aria-label={loopSelected ? "تکرار عبارت انتخاب‌شده فعال" : "پخش پیوسته فعال"}
+                                                title={`${loopSelected ? "فقط عبارت انتخاب‌شده" : "پخش پیوسته"} · L`}><HugeiconsIcon
+                                            icon={RepeatIcon} size={18}/></Button>
+                                        <Button type="button" size="icon-sm" variant="outline" disabled={!activeDraft}
+                                                onClick={() => seekToField('start')} data-shortcut="S"
+                                                aria-label=" رفتن  به زمان شروع عبارت"
+                                                title="رفتن به زمان شروع عبارت · S">
+                                            <HugeiconsIcon icon={ArrowLeftToLineIcon} size={16}/>
+                                        </Button>
+                                        <Button
+                                            type="button" variant="outline" size="icon-sm"
+                                            className="touch-none select-none"
+                                            onPointerDown={(e) => {
+                                                if (e.button !== 0) return
+                                                e.preventDefault()
+                                                startPlayerStep(-1)
+                                            }}
+                                            onPointerUp={stopPlayerStep}
+                                            onPointerLeave={stopPlayerStep}
+                                            onPointerCancel={stopPlayerStep}
+                                            onKeyDown={e => {
+                                                if ((e.key === " " || e.key === "Enter") && !e.repeat) startPlayerStep(-1)
+                                            }}
+                                            onKeyUp={(e) => {
+                                                if (e.key === " " || e.key === "Enter") stopPlayerStep()
+                                            }}
+                                            onBlur={stopPlayerStep}
+                                            data-shortcut="ArrowLeft"
+                                            disabled={!mediaUrl} aria-label="یک فریم به عقب" title="یک فریم به عقب"
+                                        >
+                                            <HugeiconsIcon icon={ArrowLeft04Icon} size={17}/>
+                                        </Button>
+                                        <Button
+                                            type="button" variant="secondary" size="lg"
+                                            disabled={!mediaUrl}
+                                            onClick={togglePlayback} data-shortcut="Space"
+                                            aria-label={isPlaying ? "مکث" : "پخش"}
+                                            title="پخش / مکث · Space"
+                                        >
+                                            <HugeiconsIcon icon={isPlaying ? PauseIcon : PlayIcon} size={32}/>
+                                        </Button>
+                                        <Button
+                                            type="button" variant="outline" size="icon-sm"
+                                            className="touch-none select-none"
+                                            onPointerDown={e => {
+                                                if (e.button !== 0) return
+                                                e.preventDefault()
+                                                startPlayerStep(1)
+                                            }}
+                                            onPointerUp={stopPlayerStep}
+                                            onPointerLeave={stopPlayerStep}
+                                            onPointerCancel={stopPlayerStep}
+                                            onKeyDown={(e) => {
+                                                if ((e.key === " " || e.key === "Enter") && !e.repeat) startPlayerStep(1)
+                                            }}
+                                            onKeyUp={(e) => {
+                                                if (e.key === " " || e.key === "Enter") stopPlayerStep()
+                                            }}
+                                            onBlur={stopPlayerStep}
+                                            data-shortcut="ArrowRight"
+                                            disabled={!mediaUrl} aria-label="یک فریم به جلو" title="یک فریم به جلو"
+                                        >
+                                            <HugeiconsIcon icon={ArrowRight04Icon} size={17}/>
+                                        </Button>
+                                        <Button type="button" size="icon-sm" variant="outline" disabled={!activeDraft}
+                                                onClick={() => seekToField('end')} data-shortcut="E"
+                                                aria-label="رفتن پلیر به زمان پایان"
+                                                title="رفتن پلیر به زمان پایان · E">
+                                            <HugeiconsIcon icon={ArrowRightToLineIcon} size={16}/>
+                                        </Button>
 
-                            <span className="ms-auto font-mono text-xs tabular-nums">
+                                        <span className="ms-auto font-mono text-xs tabular-nums">
                                 {formatTime(currentMs)}
-                                <span className="text-muted-foreground">/</span>
-                                {formatTime(durationMs)}
+                                            <span className="text-muted-foreground">/</span>
+                                            {formatTime(durationMs)}
                             </span>
-                        </div>
-
-                        {saveError && <p role="status" className="text-sm text-destructive">{saveError}</p>}
-                        <span className="sr-only" role="status">{saving ? "در حال ذخیره" : "ذخیره‌شده"}</span>
+                                    </div>
+                                    {saveError && <p role="status" className="text-sm text-destructive">{saveError}</p>}
+                                    <span className="sr-only" role="status">{saving ? "در حال ذخیره" : "ذخیره‌شده"}</span>
+                                </>
+                            ) : (
+                                <MediaUploadBox mediaId={mediaId} type={mediaType} fileUrl={null}/>
+                            )
+                        }
                     </CardContent>
                 </Card>
                 <Card className="shadow-none">
