@@ -1,14 +1,11 @@
 import React from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import {FlatList, StyleSheet, View} from 'react-native';
 import Text from '@/components/AppText';
-import { colors } from '@/theme';
 import SourceCard from '@/components/SourceCard';
-
-const keyExtractor = (r) => String(r.source.id);
-const Gap = () => <View style={styles.gap} />;
+import {colors} from '@/theme';
 
 // عنوان collection + اسکرول افقی منابع (چپ‌به‌راست، مستقل از RTL بودن اپ)
-export default function CollectionRow({ title, rows, onOpenSource }) {
+export default function CollectionRow({title, rows, onOpenSource}) {
     return (
         <View style={styles.section}>
             <View style={styles.head}>
@@ -19,12 +16,12 @@ export default function CollectionRow({ title, rows, onOpenSource }) {
             <FlatList
                 horizontal
                 data={rows}
-                keyExtractor={keyExtractor}
+                keyExtractor={r => String(r.source.id)}
                 showsHorizontalScrollIndicator={false}
-                ItemSeparatorComponent={Gap}
+                ItemSeparatorComponent={<View style={styles.gap}/>}
                 style={styles.list}
                 contentContainerStyle={styles.content}
-                renderItem={({ item }) => (
+                renderItem={({item}) => (
                     <SourceCard
                         id={item.source.id}
                         title={item.source.title}
@@ -40,14 +37,14 @@ export default function CollectionRow({ title, rows, onOpenSource }) {
 }
 
 const styles = StyleSheet.create({
-    section: { gap: 12 },
+    section: {gap: 12},
     head: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
         paddingHorizontal: 20,
     },
-    title: { flex: 1, fontSize: 18, fontWeight: '800', color: colors.text, textAlign: 'right' },
+    title: {flex: 1, fontSize: 18, fontWeight: '800', color: colors.text, textAlign: 'right'},
     count: {
         minWidth: 26,
         paddingHorizontal: 8,
@@ -60,8 +57,7 @@ const styles = StyleSheet.create({
         color: colors.primary,
         backgroundColor: colors.primarySoft,
     },
-    // direction: 'ltr' => شروع از چپ و اسکرول به راست
-    list: { direction: 'ltr' },
-    content: { paddingHorizontal: 0, paddingBottom: 14 }, // جا برای سایه کارت
-    gap: { width: 12 },
+    list: {direction: 'ltr'},
+    content: {paddingHorizontal: 0, paddingBottom: 14}, // جا برای سایه کارت
+    gap: {width: 12},
 });

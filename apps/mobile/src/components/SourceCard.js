@@ -3,14 +3,14 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import Text from '@/components/AppText';
-import { colors } from '@/theme';
 import {resolveAvatarUrl} from "@/lib/avatar";
+import { colors } from '@/theme';
 
 export const SOURCE_CARD_WIDTH = 148;
 const COVER_HEIGHT = 148;
 
 // کارت یک منبع: کاور + عنوان (حداکثر دو خط با ...)
-const SourceCard = React.memo(function SourceCard({ id, title, imageUrl, dimmed, downloaded, onPress }) {
+const SourceCard = React.memo(function SourceCard({ id, title, imageUrl, dimmed, onPress }) {
     const press = useCallback(() => onPress(id), [onPress, id]);
 
     return (
@@ -31,15 +31,8 @@ const SourceCard = React.memo(function SourceCard({ id, title, imageUrl, dimmed,
                 ) : (
                     <Ionicons name="library" size={44} color={colors.primary} style={styles.placeholder} />
                 )}
-                {downloaded ? (
-                    <View style={styles.badge} accessibilityLabel="دریافت شده">
-                        <Ionicons name="cloud-done" size={16} color={colors.primary} />
-                    </View>
-                ) : null}
             </View>
-            <Text style={styles.title} numberOfLines={2} ellipsizeMode="tail">
-                {title}
-            </Text>
+            <Text style={styles.title} numberOfLines={2} ellipsizeMode="tail">{title}</Text>
         </Pressable>
     );
 });
@@ -66,22 +59,6 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
     },
     placeholder: { opacity: 0.6 },
-    badge: {
-        position: 'absolute',
-        top: 8,
-        right: 8,
-        width: 28,
-        height: 28,
-        borderRadius: 14,
-        backgroundColor: 'rgba(255,255,255,0.95)',
-        alignItems: 'center',
-        justifyContent: 'center',
-        elevation: 2,
-        shadowColor: '#000',
-        shadowOpacity: 0.15,
-        shadowRadius: 4,
-        shadowOffset: { width: 0, height: 1 },
-    },
     title: {
         minHeight: 52, // همیشه جای دو خط؛ کارت‌ها هم‌قد می‌مانند
         paddingHorizontal: 12,
