@@ -38,9 +38,11 @@ const styles = StyleSheet.create({
     soft: { backgroundColor: colors.primarySoft },
     ghost: { backgroundColor: 'transparent' },
     outline: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.border },
+    danger: { backgroundColor: colors.danger },
     disabled: { opacity: 0.4 },
     text: { color: '#fff', fontSize: 17, fontWeight: '700' },
     softText: { color: colors.primary },
     ghostText: { color: colors.sub, fontWeight: '600' },
     outlineText: { color: colors.primary },
+    dangerText: { color: '#fff' },
 });

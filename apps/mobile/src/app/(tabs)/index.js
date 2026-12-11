@@ -1,5 +1,5 @@
 import React, {useCallback, useMemo} from 'react';
-import { View, StyleSheet, ScrollView, RefreshControl, ActivityIndicator, Pressable, Image, StatusBar, Dimensions } from 'react-native';
+import { View, StyleSheet, ScrollView, RefreshControl, ActivityIndicator, Pressable, Image, StatusBar, Dimensions, Alert } from 'react-native';
 import Text from '@/components/AppText';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useFocusEffect, useRouter} from 'expo-router';
@@ -15,7 +15,8 @@ import CollectionRow from '@/components/CollectionRow';
 import {isRelevant} from '@/leitner';
 import {colors} from '@/theme';
 import Button from '@/components/Button';
-import {inspectStorage} from '@/storage';
+import {inspectStorage, wipeLocal} from '@/storage';
+import {clearMediaCache} from '@/lib/mediaStore';
 import Avatar from "@/components/Avatar";
 import {useBarInset} from "@/context/BarInsetContext";
 
@@ -37,8 +38,21 @@ export default function Home() {
     const {refreshing, refreshAll} = useRefresh();
     const {level} = useSettings();
     const {profile} = useProfile();
-    const {ready, progress, reset, shiftDays} = useProgress();
+    const {ready, progress, reset, shiftDays, syncNow} = useProgress();
     const printStorage = () => inspectStorage();
+    const confirmAction = (title, message, action) => Alert.alert(title, message, [
+        {text: 'انصراف', style: 'cancel'},
+        {text: 'ادامه', style: 'destructive', onPress: action},
+    ]);
+    const clearTestData = () => confirmAction(
+        'پاک کردن همه داده‌های محلی؟',
+        'پیشرفت، منابع و collectionهای دریافت‌شده، تنظیمات، کش مدیا و فایل‌های دانلودشده پاک می‌شوند.',
+        async () => {
+            await wipeLocal();
+            await clearMediaCache();
+            Alert.alert('پاک‌سازی انجام شد', 'برای بارگذاری دوباره داده‌های محلی، برنامه را یک‌بار ببند و باز کن.');
+        }
+    );
     const barInset = useBarInset();
 
     // متن نوار وضعیت روی عکس تیره باید روشن باشد
@@ -176,16 +190,20 @@ export default function Home() {
 
                     {__DEV__ && (
                         <View style={styles.dev}>
-                            <Text style={styles.devTitle}>ابزار تست (فقط حالت توسعه)</Text>
-                            <Pressable onPress={() => shiftDays(1)}>
-                                <Text style={styles.devLink}>⏩ یک روز جلو ببر</Text>
-                            </Pressable>
-                            <Pressable onPress={reset}>
-                                <Text style={styles.devLink}>🗑 پاک کردن همه پیشرفت</Text>
-                            </Pressable>
-                            <Pressable onPress={printStorage}>
-                                <Text style={styles.devLink}>مشاهده داده‌ها</Text>
-                            </Pressable>
+                            <View style={styles.devHeading}>
+                                <View style={styles.devIcon}><Ionicons name="construct-outline" size={19} color={colors.primary}/></View>
+                                <View style={styles.devHeadingText}>
+                                    <Text style={styles.devTitle}>ابزار توسعه</Text>
+                                    <Text style={styles.devSubtitle}>میان‌برهای بررسی و مدیریت داده‌های محلی</Text>
+                                </View>
+                            </View>
+                            <View style={styles.devButtons}>
+                                <Button title="یک روز جلو ببر" variant="outline" icon={<Ionicons name="play-forward-outline" size={17}/>} onPress={() => shiftDays(1)} style={styles.devButton}/>
+                                <Button title="پاک کردن پیشرفت" variant="outline" icon={<Ionicons name="refresh-outline" size={17}/>} onPress={() => confirmAction('پاک کردن پیشرفت؟', 'همهٔ پیشرفت‌ها پاک و تغییرات حذف به سرور همگام می‌شود.', reset)} style={styles.devButton}/>
+                                <Button title="همگام‌سازی" variant="outline" icon={<Ionicons name="sync-outline" size={17}/>} onPress={async () => { const ok = await syncNow(); Alert.alert(ok ? 'همگام‌سازی انجام شد' : 'همگام‌سازی ناموفق بود', ok ? 'داده‌ها با سرور همگام شدند.' : 'اتصال را بررسی کن و دوباره تلاش کن.'); }} style={styles.devButton}/>
+                                <Button title="مشاهدهٔ داده‌ها" variant="outline" icon={<Ionicons name="server-outline" size={17}/>} onPress={printStorage} style={styles.devButton}/>
+                                <Button title="پاک کردن همهٔ داده‌ها" variant="danger" icon={<Ionicons name="trash-outline" size={17}/>} onPress={clearTestData} style={[styles.devButton, styles.devWide]}/>
+                            </View>
                         </View>
                     )}
                 </View>
@@ -270,15 +288,21 @@ const styles = StyleSheet.create({
 
     dev: {
         marginTop: 4,
-        padding: 14,
-        borderRadius: 14,
+        padding: 16,
+        borderRadius: 20,
         borderWidth: 1,
-        borderStyle: 'dashed',
-        borderColor: colors.border,
-        gap: 8,
+        borderColor: '#DCE5F5',
+        backgroundColor: '#F9FBFF',
+        gap: 14,
     },
-    devTitle: {fontSize: 12, color: colors.sub},
-    devLink: {fontSize: 15, color: colors.primary},
+    devHeading: {flexDirection: 'row', alignItems: 'center', gap: 10},
+    devIcon: {width: 38, height: 38, borderRadius: 12, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center'},
+    devHeadingText: {flex: 1, gap: 2},
+    devTitle: {fontSize: 15, color: colors.text, fontWeight: '800', textAlign: 'right'},
+    devSubtitle: {fontSize: 12, color: colors.sub, textAlign: 'right'},
+    devButtons: {flexDirection: 'row', flexWrap: 'wrap', gap: 8},
+    devButton: {flexGrow: 1, flexBasis: '47%', minHeight: 44, paddingVertical: 10, paddingHorizontal: 10, borderRadius: 13},
+    devWide: {flexBasis: '100%'},
     header: {
         position: 'absolute',
         top: 0,

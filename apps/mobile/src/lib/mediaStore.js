@@ -7,6 +7,14 @@ import { fetchMediaBundle } from './media';
 const DIR = `${FS.documentDirectory}media/`;
 const key = (id) => `media_cache_v1:${id}`;
 
+export async function clearMediaCache() {
+    try {
+        const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith('media_cache_v1:'));
+        await AsyncStorage.multiRemove(keys);
+    } catch {}
+    await FS.deleteAsync(DIR, { idempotent: true }).catch(() => {});
+}
+
 const extOf = (path, fallback) => {
     const m = /\.([a-z0-9]{2,5})(?:\?|$)/i.exec(path ?? '');
     return m ? m[1].toLowerCase() : fallback;

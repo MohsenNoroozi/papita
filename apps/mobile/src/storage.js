@@ -21,12 +21,14 @@ const ALL_KEYS = [
 
 // collectionهای دارای منبع دریافت‌شده هر کدام در یک کلید جدا (collection_v1:<id>) ذخیره می‌شوند
 const SOURCE_PREFIX = 'collection_v1:';
+const MEDIA_PREFIX = 'media_cache_v1:';
 
 export async function wipeLocal() {
     try {
         const keys = await AsyncStorage.getAllKeys();
         const sourceKeys = keys.filter((k) => k.startsWith(SOURCE_PREFIX));
-        await AsyncStorage.multiRemove([...ALL_KEYS, ...sourceKeys]);
+        const mediaKeys = keys.filter((k) => k.startsWith(MEDIA_PREFIX));
+        await AsyncStorage.multiRemove([...ALL_KEYS, ...sourceKeys, ...mediaKeys]);
     } catch {}
 }
 
