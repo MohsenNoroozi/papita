@@ -15,7 +15,7 @@ const NOT_FOUND = 'source not found';
  * sources                       همه منابع آن collectionها (دریافت‌شده یا فقط فهرست سبک): {id, title, imageUrl, position, collectionId}
  * words                         واژه‌های یکتای منابع دریافت‌شده
  * isDownloaded(id)              منبع دارای واژه یا مدیا؟
- * downloadSource(id, onProgress) دریافت کامل یک منبع (اطلاعات + فایل و عبارت‌های همه مدیاها)
+ * downloadSource(id, onProgress, {force}) دریافت کامل یک منبع (اطلاعات + فایل و عبارت‌های همه مدیاها)
  * refresh()                     به‌روزرسانی منابع دریافت‌شده؛ true = موفق
  * registerRemote(list)          ثبت موقتِ منابع فهرست آنلاین (فقط حافظه) برای نمایش عنوان/تصویر منبع دریافت‌نشده
  */
@@ -53,11 +53,12 @@ export function CatalogProvider({ children }) {
     /**
      * ترتیب مهم است: ۱) اطلاعات منبع از سرور ۲) فایل و عبارت‌های همه مدیاها ۳) فقط در آخر ذخیره.
      * پس اگر وسط کار قطع شود منبع «دریافت‌شده» نمی‌شود و هر منبعِ دریافت‌شده کاملاً آفلاین کار می‌کند.
-     * فایل‌های قبلاً دریافت‌شده دوباره دانلود نمی‌شوند.
+     * فایل‌های قبلاً دریافت‌شده دوباره دانلود نمی‌شوند، مگر force=true (به‌روزرسانی کامل: همه فایل‌ها و عبارت‌ها
+     * دوباره دریافت و جایگزین می‌شوند؛ هر فایل فقط بعد از دانلود کامل جایگزین نسخه قبلی می‌شود).
      * خروجی: { ok: true } یا { ok: false, reason: 'empty' }؛ در خطا throw می‌کند.
      */
     const downloadSource = useCallback(
-        (sourceId, onProgress) => {
+        (sourceId, onProgress, { force = false } = {}) => {
             const running = inFlight.current.get(sourceId);
             if (running) return running;
 
@@ -78,7 +79,7 @@ export function CatalogProvider({ children }) {
                 for (let i = 0; i < total; i++) {
                     const id = data.media[i].id;
                     try {
-                        if (!(await loadLocal(id))) {
+                        if (force || !(await loadLocal(id))) {
                             await downloadMedia(id, { onProgress: (p) => report((i + p) / total) });
                         }
                     } catch (e) {
