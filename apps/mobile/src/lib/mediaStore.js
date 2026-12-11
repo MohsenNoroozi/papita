@@ -22,11 +22,13 @@ const extOf = (path, fallback) => {
 
 // در رکورد فقط «نام فایل» ذخیره می‌شود؛ مسیر کامل در iOS بعد از آپدیت اپ عوض می‌شود
 function toLocal(rec) {
+    const thumbnailUrl = rec.media?.thumbnail_url ?? rec.thumbnail_url ?? null;
     return {
         media: rec.media,
         phrases: rec.phrases,
         url: DIR + rec.file,
         thumb: rec.thumb ? DIR + rec.thumb : null,
+        thumbnail_url: thumbnailUrl,
     };
 }
 
@@ -95,7 +97,7 @@ export async function downloadMedia(id, { onProgress, handle } = {}) {
         } catch {} // کاور اختیاری است
     }
 
-    const { storage_path, thumbnail_url, ...media } = b.media; // آدرس سرور لازم نیست
+    const { storage_path, ...media } = b.media; // مسیر فایل اصلی سرور لازم نیست؛ thumbnail_url آفلاین استفاده می‌شود
     const rec = { v: 1, media, phrases: b.phrases, file, thumb, downloadedAt: stamp };
     try {
         await AsyncStorage.setItem(key(id), JSON.stringify(rec));

@@ -57,3 +57,8 @@ export async function fetchMediaBundle(mediaId) {
         thumb,
     };
 }
+
+// آدرس نمایشی بندانگشتی برای فهرست منبع؛ thumbnail_url ممکن است مسیر باکت خصوصی باشد.
+export function resolveMediaThumbnail(value) {
+    return resolveUrl(value).catch(() => null);
+}

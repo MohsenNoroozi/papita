@@ -80,7 +80,7 @@ export default function SourceScreen() {
     const onOpenMedia = useCallback((mid) => router.push(`/(session)/media?id=${mid}`), [router]);
     const renderMediaItem = useCallback(
         ({ item }) => (
-            <MediaRow id={item.id} type={item.type} title={item.title} description={item.description} onPress={onOpenMedia} />
+            <MediaRow id={item.id} type={item.type} title={item.title} description={item.description} thumb={item.thumb} thumbnailUrl={item.thumbnail_url} onPress={onOpenMedia} />
         ),
         [onOpenMedia]
     );
@@ -226,11 +226,14 @@ export default function SourceScreen() {
     return (
         <View style={styles.screen}>
             <Animated.FlatList
+                key={isWordsTab ? 'words-list' : 'media-grid'}
                 style={styles.flex}
                 data={isWordsTab ? items : mediaItems}
                 extraData={isWordsTab ? selected : mediaItems}
                 keyExtractor={keyExtractor}
                 renderItem={isWordsTab ? renderItem : renderMediaItem}
+                numColumns={isWordsTab ? 1 : 2}
+                columnWrapperStyle={!isWordsTab ? styles.mediaColumns : undefined}
                 initialNumToRender={12}
                 maxToRenderPerBatch={8}
                 windowSize={7}
@@ -347,7 +350,9 @@ const styles = StyleSheet.create({
     flex: { flex: 1 },
     center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     empty: { fontSize: 16, color: colors.sub, textAlign: 'center', marginTop: 24 },
-    list: { paddingHorizontal: 8, paddingVertical: 8, gap: 2 },
+    list: { paddingHorizontal: 12, paddingVertical: 12, gap: 12 },
+    mediaWrapper: {flex: 1, flexDirection: 'row', paddingHorizontal: 20},
+    mediaColumns: { gap: 12, justifyContent: 'flex-start' },
     downloadWrap: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, paddingTop: 64, paddingBottom: 48, gap: 12 },
     downloadHint: { fontSize: 15, color: colors.sub, textAlign: 'center' },
     progressWrap: { alignSelf: 'stretch', paddingHorizontal: 24, gap: 8 },

@@ -7,7 +7,7 @@ import { supabase } from '@/lib/supabase';
  * [{ id, title, sources: [{
  *      id, title, position, imageUrl,
  *      words: [{ id, en, fa, sense, example, exampleFa, level, position }],
- *      media: [{ id, type, title, description, position }]
+ *      media: [{ id, type, title, description, thumbnail_url, position }]
  * }] }]
  *
  * - منبعی که words و media هر دو خالی دارد «دریافت‌نشده» است (فقط عنوان/تصویر آن را می‌دانیم).
@@ -96,6 +96,13 @@ export function mergeSource(collections, data) {
     const previous = new Map((collections.find((c) => c.id === col.id)?.sources ?? []).map((s) => [s.id, s]));
     const siblingIds = new Set(data.siblings.map((s) => s.id));
 
+    // Keep the server thumbnail path in the catalog record. The source screen reads
+    // this list offline, so it must not depend on a fresh media query.
+    const sourceMedia = (data.media ?? []).map((media) => ({
+        ...media,
+        thumbnail_url: media.thumbnail_url ?? null,
+    }));
+
     const light = data.siblings.map((s) => {
         const prev = previous.get(s.id);
         return {
@@ -104,7 +111,7 @@ export function mergeSource(collections, data) {
             position: s.position ?? 0,
             imageUrl: s.image_url ?? null,
             words: s.id === sourceId ? data.words : prev?.words ?? [],
-            media: s.id === sourceId ? data.media : prev?.media ?? [],
+            media: s.id === sourceId ? sourceMedia : prev?.media ?? [],
         };
     });
     // منبع دریافت‌شده‌ای که دیگر در فهرست سرور نیست، نسخه محلی‌اش را نگه می‌دارد

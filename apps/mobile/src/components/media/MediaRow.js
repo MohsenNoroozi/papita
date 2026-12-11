@@ -1,22 +1,38 @@
 import React, { useCallback } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { Image } from 'expo-image';
 import Text from '@/components/AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '@/theme';
+import {resolveMediaUrl} from "@/lib/avatar";
 
-// یک ردیف در تب «مدیا» صفحه منبع
-const MediaRow = React.memo(function MediaRow({ id, type, title, description, onPress }) {
+const MediaRow = React.memo(function MediaRow({ id, type, title, description, thumb, thumbnailUrl, onPress }) {
     const press = useCallback(() => onPress(id), [onPress, id]);
+    const [imageUri, setImageUri] = React.useState(thumb || null);
+    React.useEffect(() => {
+        let alive = true;
+        if (thumb) {
+            setImageUri(thumb);
+        } else if (thumbnailUrl) {
+            Promise.resolve(resolveMediaUrl(thumbnailUrl)).then((uri) => {
+                if (alive) setImageUri(uri);
+            });
+        } else {
+            setImageUri(null);
+        }
+        return () => { alive = false; };
+    }, [thumb, thumbnailUrl]);
     return (
-        <Pressable onPress={press} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-            <View style={styles.icon}>
-                <Ionicons name={type === 'audio' ? 'musical-notes' : 'videocam'} size={24} color={colors.primary} />
+        <Pressable onPress={press} style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
+            <View style={styles.cover}>
+                {imageUri ? <Image source={{ uri: imageUri }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" /> : (
+                    <View style={styles.icon}><Ionicons name={type === 'audio' ? 'musical-notes' : 'videocam'} size={30} color={colors.primary} /></View>
+                )}
             </View>
             <View style={styles.texts}>
                 <Text style={styles.title} numberOfLines={2}>{title}</Text>
                 {!!description && <Text style={styles.desc} numberOfLines={2}>{description}</Text>}
             </View>
-            <Ionicons name="chevron-back" size={22} color={colors.sub} />
         </Pressable>
     );
 });
@@ -24,25 +40,12 @@ const MediaRow = React.memo(function MediaRow({ id, type, title, description, on
 export default MediaRow;
 
 const styles = StyleSheet.create({
-    row: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-        backgroundColor: colors.card,
-        borderRadius: 16,
-        paddingVertical: 12,
-        paddingHorizontal: 14,
-    },
-    pressed: { opacity: 0.85 },
-    icon: {
-        width: 48,
-        height: 48,
-        borderRadius: 14,
-        backgroundColor: colors.primarySoft,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    texts: { flex: 1, gap: 2 },
-    title: { fontSize: 16, fontWeight: '700', color: colors.text, textAlign: 'left', writingDirection: 'ltr' },
-    desc: { fontSize: 13, color: colors.sub, textAlign: 'left' },
+    card: { flex: 1, minWidth: 0, overflow: 'hidden', backgroundColor: colors.card, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border ?? 'rgba(0,0,0,0.08)' },
+    pressed: { opacity: 0.88, transform: [{ scale: 0.985 }] },
+    cover: { width: '100%', aspectRatio: 1.45, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+    icon: { width: 54, height: 54, borderRadius: 18, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+    play: { position: 'absolute', right: 10, bottom: 10, width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(0,0,0,0.58)', alignItems: 'center', justifyContent: 'center' },
+    texts: { paddingHorizontal: 12, paddingVertical: 11, gap: 4, minHeight: 64 },
+    title: { fontSize: 15, fontWeight: '700', color: colors.text, textAlign: 'left', writingDirection: 'ltr' },
+    desc: { fontSize: 12, lineHeight: 17, color: colors.sub, textAlign: 'left' },
 });

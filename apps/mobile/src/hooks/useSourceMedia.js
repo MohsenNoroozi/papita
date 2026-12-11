@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import { resolveMediaThumbnail } from '@/lib/media';
 
 // مدیاهای یک منبع. enabled=true شد (مثلاً با باز شدن تب مدیا) یک بار بارگذاری می‌شود.
 // status: idle | loading | ok | error
@@ -12,7 +13,7 @@ export default function useSourceMedia(sourceId, enabled) {
         try {
             const { data, error } = await supabase
                 .from('media')
-                .select('id,type,title,description,position')
+                .select('id,type,title,description,thumbnail_url,position')
                 .eq('source_id', sourceId)
                 .is('deleted_at', null)
                 .order('position')
@@ -24,7 +25,11 @@ export default function useSourceMedia(sourceId, enabled) {
                 return;
             }
 
-            setState({ status: 'ok', items: data });
+            const items = await Promise.all(data.map(async (item) => ({
+                ...item,
+                thumbnailUrl: await resolveMediaThumbnail(item.thumbnail_url),
+            })));
+            setState({ status: 'ok', items });
         } catch (e) {
             console.warn('source media load failed:', e);
             setState((s) => ({ ...s, status: 'error' }));
