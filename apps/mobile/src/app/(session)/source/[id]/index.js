@@ -62,7 +62,6 @@ export default function SourceScreen() {
             const res = await downloadSource(sourceId, (p) => setDl({ busy: true, progress: p }));
             if (!res.ok) Alert.alert('محتوایی وجود ندارد', 'برای این منبع هنوز واژه یا مدیایی ثبت نشده است.');
         } catch (e) {
-            console.log('Error')
             console.warn('source download failed:', e);
             Alert.alert('دریافت نشد', 'اتصال به سرور برقرار نشد یا دریافت کامل نشد. اینترنت را بررسی کن و دوباره تلاش کن.');
         } finally {
@@ -234,7 +233,7 @@ export default function SourceScreen() {
             <CollapsingHeader
                 header={header}
                 title={source.title}
-                imageUrl={source.image_url}
+                imageUrl={source.imageUrl}
                 tabs={TABS}
                 tab={tab}
                 onSelectTab={onSelectTab}

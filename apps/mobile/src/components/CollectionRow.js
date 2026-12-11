@@ -28,7 +28,7 @@ export default function CollectionRow({ title, rows, onOpenSource }) {
                     <SourceCard
                         id={item.source.id}
                         title={item.source.title}
-                        imageUrl={item.source.image_url}
+                        imageUrl={item.source.imageUrl}
                         dimmed={item.dimmed}
                         downloaded={item.downloaded}
                         onPress={onOpenSource}

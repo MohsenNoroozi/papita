@@ -19,8 +19,8 @@ const ALL_KEYS = [
     'profile_v1',
 ];
 
-// منابع دریافت‌شده هر کدام در یک کلید جدا (source_v1:<id>) ذخیره می‌شوند
-const SOURCE_PREFIX = 'source_v1:';
+// collectionهای دارای منبع دریافت‌شده هر کدام در یک کلید جدا (collection_v1:<id>) ذخیره می‌شوند
+const SOURCE_PREFIX = 'collection_v1:';
 
 export async function wipeLocal() {
     try {

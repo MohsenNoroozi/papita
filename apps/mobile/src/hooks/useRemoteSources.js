@@ -28,7 +28,7 @@ export default function useRemoteSources() {
                     sources: s.data.map((x) => ({
                         id: x.id,
                         title: x.title,
-                        image_url: x.image_url,
+                        imageUrl: x.image_url,
                         collectionId: x.collection_id,
                         position: x.position,
                     })),

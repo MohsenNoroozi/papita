@@ -1,53 +1,60 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
 
-// ساختار ذخیره‌سازی روی گوشی:
-//   catalog_v2        ← ایندکس: collectionهای دارای منبع دریافت‌شده، فهرست سبک منابع آن‌ها
-//                       (id, title, image_url) و نقشه downloaded { [sourceId]: زمان دریافت }
-//   source_v1:<id>    ← اطلاعات کامل هر منبع دریافت‌شده (واژه‌ها و مدیاها)، هر منبع در یک کلید جدا
-//                       تا حجم یک مقدار AsyncStorage (محدودیت حدود ۲ مگابایت در اندروید) زیاد نشود
-const INDEX_KEY = 'catalog_v2';
-const LEGACY_KEY = 'catalog_v1'; // نسخه قدیمی (همه منابع برای همه کاربران)؛ دیگر استفاده نمی‌شود
-export const SOURCE_PREFIX = 'source_v1:';
-const sourceKey = (id) => `${SOURCE_PREFIX}${id}`;
+/**
+ * فرمت ذخیره‌سازی روی گوشی: آرایه‌ای از collectionها، هر کدام با منابع خودش.
+ *
+ * [{ id, title, sources: [{
+ *      id, title, position, imageUrl,
+ *      words: [{ id, en, fa, sense, example, exampleFa, level, position }],
+ *      media: [{ id, type, title, description, position }]
+ * }] }]
+ *
+ * - منبعی که words و media هر دو خالی دارد «دریافت‌نشده» است (فقط عنوان/تصویر آن را می‌دانیم).
+ * - هر collection در یک کلید جدا ذخیره می‌شود (collection_v1:<id>). هر دریافت فقط collection خودش
+ *   را یک‌جا و اتمیک می‌نویسد، و حجم هر مقدار AsyncStorage (حدود ۲ مگابایت در اندروید) کوچک می‌ماند.
+ * - منبعی که collection ندارد زیر collection فرضی {id: 0, title: 'سایر'} می‌رود.
+ */
+export const COLLECTION_PREFIX = 'collection_v1:';
+const LEGACY_KEYS = ['catalog_v1', 'catalog_v2'];
+const OTHER_COLLECTION = { id: 0, title: 'سایر' };
+const keyOf = (id) => `${COLLECTION_PREFIX}${id}`;
 
-const emptyIndex = () => ({ collections: {}, sources: {}, downloaded: {} });
-const emptyCat = () => ({ index: emptyIndex(), bundles: {} });
+export const hasContent = (source) => source.words.length > 0 || source.media.length > 0;
 
-// نسخه ذخیره‌شده روی گوشی (کاملاً آفلاین)
-export async function loadCatalog() {
+const isValid = (c) =>
+    c &&
+    typeof c.id === 'number' &&
+    Array.isArray(c.sources) &&
+    c.sources.every((s) => Array.isArray(s.words) && Array.isArray(s.media));
+
+// همه collectionهای ذخیره‌شده (کاملاً آفلاین). خروجی همیشه آرایه است.
+export async function loadCollections() {
     try {
-        AsyncStorage.removeItem(LEGACY_KEY).catch(() => {});
-        const raw = await AsyncStorage.getItem(INDEX_KEY);
-        if (!raw) return emptyCat();
-
-        const index = { ...emptyIndex(), ...JSON.parse(raw) };
-        const ids = Object.keys(index.downloaded);
-        const pairs = ids.length ? await AsyncStorage.multiGet(ids.map(sourceKey)) : [];
-
-        const bundles = {};
-        let dirty = false;
+        AsyncStorage.multiRemove(LEGACY_KEYS).catch(() => {});
+        const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(COLLECTION_PREFIX));
+        if (keys.length === 0) return [];
+        const pairs = await AsyncStorage.multiGet(keys);
+        const out = [];
+        const broken = [];
         for (const [k, v] of pairs) {
-            const id = k.slice(SOURCE_PREFIX.length);
             try {
-                const b = v ? JSON.parse(v) : null;
-                if (b && Array.isArray(b.words) && Array.isArray(b.media)) {
-                    bundles[id] = b;
+                const c = JSON.parse(v);
+                if (isValid(c)) {
+                    out.push(c);
                     continue;
                 }
             } catch {}
-            // فایل منبع خراب یا گم‌شده: دوباره باید دریافت شود
-            delete index.downloaded[id];
-            dirty = true;
+            broken.push(k);
         }
-        if (dirty) await AsyncStorage.setItem(INDEX_KEY, JSON.stringify(index)).catch(() => {});
-        return { index, bundles };
+        if (broken.length) AsyncStorage.multiRemove(broken).catch(() => {});
+        return out.sort((a, b) => a.id - b.id);
     } catch {
-        return emptyCat();
+        return [];
     }
 }
 
-// دریافت اطلاعات یک منبع از سرور (نیاز به اینترنت). خروجی: خروجی RPC بدون هیچ ذخیره‌ای
+// دریافت اطلاعات یک منبع از سرور (نیاز به اینترنت)؛ چیزی ذخیره نمی‌کند
 export async function fetchSourceBundle(sourceId) {
     const { data, error } = await supabase.rpc('get_source_bundle', { p_source_id: sourceId });
     if (error) throw error;
@@ -55,35 +62,69 @@ export async function fetchSourceBundle(sourceId) {
     return data;
 }
 
-// ذخیره اطلاعات منبع روی گوشی و برگرداندن catalog جدید.
-// اول فایل منبع نوشته می‌شود و بعد ایندکس؛ پس منبعی که فقط نیمه‌کاره نوشته شده «دریافت‌شده» حساب نمی‌شود.
-export async function saveSourceBundle(cat, data) {
-    const id = data.source.id;
-    const now = Date.now();
-    const bundle = { source: data.source, words: data.words, media: data.media, savedAt: now };
-    await AsyncStorage.setItem(sourceKey(id), JSON.stringify(bundle));
+/**
+ * ادغام یک منبع دریافت‌شده در آرایه collectionها (تابع خالص، بدون ذخیره).
+ * - collection موجود: منبع در لیست sources همان collection جایگزین/اضافه می‌شود،
+ *   و فهرست سبک منابع دیگرِ آن (عنوان، تصویر، ترتیب) تازه می‌شود.
+ * - collection جدید: به آرایه اضافه می‌شود.
+ * - اگر منبع قبلاً زیر collection دیگری بوده، از آنجا برداشته می‌شود.
+ * خروجی: { next, changed, removed }
+ */
+export function mergeSource(collections, data) {
+    const sourceId = data.source.id;
+    const col = data.collection ?? OTHER_COLLECTION;
+    const changed = [];
+    const removed = [];
+    const next = [];
 
-    const index = {
-        collections: { ...cat.index.collections },
-        sources: { ...cat.index.sources },
-        downloaded: { ...cat.index.downloaded, [id]: now },
-    };
-
-    if (data.collection) index.collections[data.collection.id] = data.collection;
-
-    const collectionId = data.source.collectionId;
-    if (collectionId != null) {
-        // منابعی که از collection حذف شده‌اند و دریافت نشده‌اند از فهرست سبک پاک شوند
-        const keep = new Set(data.siblings.map((s) => s.id));
-        for (const s of Object.values(index.sources)) {
-            if (s.collectionId === collectionId && !keep.has(s.id) && !index.downloaded[s.id]) {
-                delete index.sources[s.id];
-            }
+    for (const c of collections) {
+        if (c.id === col.id) continue;
+        if (!c.sources.some((s) => s.id === sourceId)) {
+            next.push(c);
+            continue;
+        }
+        const sources = c.sources.filter((s) => s.id !== sourceId);
+        if (sources.some(hasContent)) {
+            const updated = { ...c, sources };
+            next.push(updated);
+            changed.push(updated);
+        } else {
+            removed.push(c.id); // دیگر هیچ منبع دریافت‌شده‌ای ندارد
         }
     }
-    for (const s of data.siblings) index.sources[s.id] = s;
-    index.sources[id] = data.source;
 
-    await AsyncStorage.setItem(INDEX_KEY, JSON.stringify(index));
-    return { index, bundles: { ...cat.bundles, [id]: bundle } };
+    const previous = new Map((collections.find((c) => c.id === col.id)?.sources ?? []).map((s) => [s.id, s]));
+    const siblingIds = new Set(data.siblings.map((s) => s.id));
+
+    const light = data.siblings.map((s) => {
+        const prev = previous.get(s.id);
+        return {
+            id: s.id,
+            title: s.title,
+            position: s.position ?? 0,
+            imageUrl: s.image_url ?? null,
+            words: s.id === sourceId ? data.words : prev?.words ?? [],
+            media: s.id === sourceId ? data.media : prev?.media ?? [],
+        };
+    });
+    // منبع دریافت‌شده‌ای که دیگر در فهرست سرور نیست، نسخه محلی‌اش را نگه می‌دارد
+    const kept = [...previous.values()].filter((s) => hasContent(s) && !siblingIds.has(s.id));
+
+    const merged = {
+        id: col.id,
+        title: col.title,
+        sources: [...light, ...kept].sort((a, b) => a.position - b.position || a.id - b.id),
+    };
+    next.push(merged);
+    changed.push(merged);
+    next.sort((a, b) => a.id - b.id);
+    return { next, changed, removed };
+}
+
+// ادغام + ذخیره (اول نوشتن، بعد پاک‌کردن)؛ خروجی: آرایه جدید collectionها
+export async function saveSourceBundle(collections, data) {
+    const { next, changed, removed } = mergeSource(collections, data);
+    await AsyncStorage.multiSet(changed.map((c) => [keyOf(c.id), JSON.stringify(c)]));
+    if (removed.length) await AsyncStorage.multiRemove(removed.map(keyOf)).catch(() => {});
+    return next;
 }

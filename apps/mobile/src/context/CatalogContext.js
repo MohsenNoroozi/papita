@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { loadCatalog, fetchSourceBundle, saveSourceBundle } from '@/data/catalogStore';
+import { loadCollections, fetchSourceBundle, saveSourceBundle, hasContent } from '@/data/catalogStore';
 import { downloadMedia, loadLocal } from '@/lib/mediaStore';
 
 const Ctx = createContext(null);
@@ -7,28 +7,31 @@ const NO_MEDIA_PATH = 'media has no storage_path'; // مدیایی که روی �
 const NOT_FOUND = 'source not found';
 
 /**
- * هیچ منبعی خودکار لود نمی‌شود. فقط منابعی که کاربر دریافت کرده در حافظه هستند.
+ * هیچ منبعی خودکار لود نمی‌شود. حافظه فقط شامل collectionهایی است که کاربر حداقل یک منبعشان را دریافت کرده
+ * (فرمت ذخیره‌سازی در catalogStore.js توضیح داده شده).
  *
- * ready                        بعد از خواندن نسخه محلی true می‌شود (بدون نیاز به اینترنت)
- * words / sources / collections فقط از منابع دریافت‌شده؛ sources شامل فهرست سبک منابع هم‌collection هم هست
- * isDownloaded(id)             آیا این منبع کامل دریافت شده؟
- * downloadSource(id, onProgress) دریافت کامل یک منبع (واژه‌ها + مدیاها + فایل‌ها و عبارت‌های هر مدیا)
- * refresh()                    به‌روزرسانی اطلاعات منابع دریافت‌شده؛ true = موفق
- * registerRemote(list)         ثبت موقت (فقط در حافظه) منابعِ فهرست آنلاین، تا صفحه منبعِ دریافت‌نشده عنوان و تصویرش را بداند
+ * ready                         بعد از خواندن نسخه محلی true می‌شود (بدون اینترنت)
+ * collections                   [{id, title}] فقط collectionهای دارای منبع دریافت‌شده
+ * sources                       همه منابع آن collectionها (دریافت‌شده یا فقط فهرست سبک): {id, title, imageUrl, position, collectionId}
+ * words                         واژه‌های یکتای منابع دریافت‌شده
+ * isDownloaded(id)              منبع دارای واژه یا مدیا؟
+ * downloadSource(id, onProgress) دریافت کامل یک منبع (اطلاعات + فایل و عبارت‌های همه مدیاها)
+ * refresh()                     به‌روزرسانی منابع دریافت‌شده؛ true = موفق
+ * registerRemote(list)          ثبت موقتِ منابع فهرست آنلاین (فقط حافظه) برای نمایش عنوان/تصویر منبع دریافت‌نشده
  */
 export function CatalogProvider({ children }) {
-    const [cat, setCat] = useState(null);
-    const catRef = useRef(null);
+    const [store, setStore] = useState(null); // آرایه collectionها در فرمت ذخیره‌سازی
+    const storeRef = useRef(null);
     const inFlight = useRef(new Map());
     const queue = useRef(Promise.resolve());
     const remoteRef = useRef(new Map());
 
     useEffect(() => {
         let alive = true;
-        loadCatalog().then((local) => {
+        loadCollections().then((local) => {
             if (!alive) return;
-            catRef.current = local;
-            setCat(local);
+            storeRef.current = local;
+            setStore(local);
         });
         return () => {
             alive = false;
@@ -38,21 +41,20 @@ export function CatalogProvider({ children }) {
     // نوشتن‌ها پشت‌سرهم انجام می‌شوند تا دو دریافت هم‌زمان همدیگر را بازنویسی نکنند
     const save = useCallback((data) => {
         const run = queue.current.then(async () => {
-            if (!catRef.current) throw new Error('catalog not ready');
-            const next = await saveSourceBundle(catRef.current, data);
-            catRef.current = next;
-            setCat(next);
+            if (!storeRef.current) throw new Error('catalog not ready');
+            const next = await saveSourceBundle(storeRef.current, data);
+            storeRef.current = next;
+            setStore(next);
         });
         queue.current = run.catch(() => {});
         return run;
     }, []);
 
     /**
-     * دریافت یک منبع. ترتیب مهم است:
-     * ۱) اطلاعات منبع از سرور  ۲) فایل و عبارت‌های همه مدیاها  ۳) فقط در آخر ذخیره روی گوشی.
-     * پس اگر وسط کار قطع شود منبع «دریافت‌شده» نمی‌شود و دوباره می‌توان تلاش کرد؛
-     * و هر منبعِ دریافت‌شده کاملاً آفلاین قابل استفاده است. فایل‌هایی که قبلاً کامل آمده‌اند دوباره دانلود نمی‌شوند.
-     * خروجی: { ok: true } یا { ok: false, reason: 'empty' } (منبع نه واژه دارد نه مدیا). در خطا throw می‌کند.
+     * ترتیب مهم است: ۱) اطلاعات منبع از سرور ۲) فایل و عبارت‌های همه مدیاها ۳) فقط در آخر ذخیره.
+     * پس اگر وسط کار قطع شود منبع «دریافت‌شده» نمی‌شود و هر منبعِ دریافت‌شده کاملاً آفلاین کار می‌کند.
+     * فایل‌های قبلاً دریافت‌شده دوباره دانلود نمی‌شوند.
+     * خروجی: { ok: true } یا { ok: false, reason: 'empty' }؛ در خطا throw می‌کند.
      */
     const downloadSource = useCallback(
         (sourceId, onProgress) => {
@@ -97,16 +99,15 @@ export function CatalogProvider({ children }) {
         [save]
     );
 
-    // به‌روزرسانی واژه‌ها و فهرست مدیای منابعِ دریافت‌شده (فقط با کشیدن صفحه به پایین؛ خودکار نیست).
-    // فایل مدیای تازه‌اضافه‌شده در اولین پخش (با اینترنت) دانلود می‌شود.
+    // به‌روزرسانی منابع دریافت‌شده (فقط با کشیدن صفحه؛ خودکار نیست)
     const refresh = useCallback(async () => {
-        const ids = Object.keys(catRef.current?.index.downloaded ?? {}).map(Number);
+        const ids = (storeRef.current ?? []).flatMap((c) => c.sources.filter(hasContent).map((s) => s.id));
         let ok = true;
         for (const id of ids) {
             try {
                 await save(await fetchSourceBundle(id));
             } catch (e) {
-                if (e?.message !== NOT_FOUND) ok = false; // منبعی که از سرور حذف شده نسخه محلی‌اش می‌ماند
+                if (e?.message !== NOT_FOUND) ok = false; // منبع حذف‌شده از سرور: نسخه محلی می‌ماند
             }
         }
         return ok;
@@ -130,35 +131,36 @@ export function CatalogProvider({ children }) {
             refresh,
             registerRemote,
         };
-        if (!cat) return base;
+        if (!store) return base;
 
-        const { index, bundles } = cat;
-        const sources = Object.values(index.sources).sort(
-            (a, b) => (a.position ?? 0) - (b.position ?? 0) || a.id - b.id
-        );
-        const sm = new Map(sources.map((s) => [s.id, s]));
-        const collections = Object.values(index.collections).sort((a, b) => a.id - b.id);
-
-        // واژه‌ها و مدیاهای هر منبعِ دریافت‌شده (واژه با مثالِ همان منبع)
+        const sources = [];
         const wordsBySource = new Map();
         const mediaBySource = new Map();
-        for (const [key, b] of Object.entries(bundles)) {
-            const sourceId = Number(key);
-            const list = b.words.map((w) => ({
-                id: w.id,
-                en: w.en,
-                fa: w.fa,
-                sense: w.sense,
-                level: w.level,
-                example: w.example,
-                exampleFa: w.exampleFa,
-                sourceId,
-                _pos: w.position ?? w.id,
-            }));
-            list.sort((a, c) => a._pos - c._pos || a.id - c.id);
-            wordsBySource.set(sourceId, list);
-            mediaBySource.set(sourceId, b.media);
+        const downloaded = new Set();
+
+        for (const c of store) {
+            for (const s of c.sources) {
+                sources.push({
+                    id: s.id,
+                    title: s.title,
+                    imageUrl: s.imageUrl,
+                    position: s.position,
+                    collectionId: c.id,
+                });
+                if (!hasContent(s)) continue;
+                downloaded.add(s.id);
+                // واژه با مثالِ همان منبع
+                wordsBySource.set(
+                    s.id,
+                    s.words
+                        .map((w) => ({ ...w, sourceId: s.id, _pos: w.position ?? w.id }))
+                        .sort((a, b) => a._pos - b._pos || a.id - b.id)
+                );
+                mediaBySource.set(s.id, s.media);
+            }
         }
+        sources.sort((a, b) => (a.position ?? 0) - (b.position ?? 0) || a.id - b.id);
+        const sm = new Map(sources.map((s) => [s.id, s]));
 
         // فهرست یکتای همه واژه‌ها؛ واژه‌ای که در چند منبع هست یک‌بار می‌آید
         const seen = new Set();
@@ -176,13 +178,13 @@ export function CatalogProvider({ children }) {
             ready: true,
             words,
             sources,
-            collections,
+            collections: store.map((c) => ({ id: c.id, title: c.title })),
             getSource: (id) => sm.get(id) ?? remoteRef.current.get(id),
             getWordsOfSource: (id) => wordsBySource.get(id) ?? [],
             getMediaOfSource: (id) => mediaBySource.get(id) ?? [],
-            isDownloaded: (id) => !!index.downloaded[id],
+            isDownloaded: (id) => downloaded.has(id),
         };
-    }, [cat, downloadSource, refresh, registerRemote]);
+    }, [store, downloadSource, refresh, registerRemote]);
 
     return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
