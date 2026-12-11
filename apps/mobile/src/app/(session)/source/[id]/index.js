@@ -39,7 +39,7 @@ export default function SourceScreen() {
     const source = getSource(sourceId);
     const words = useMemo(() => getWordsOfSource(sourceId), [getWordsOfSource, sourceId]);
 
-    const { progress, markMastered } = useProgress();
+    const { progress, markMastered, resetToBox1 } = useProgress();
     const { deckSize, setDeckSize, level } = useSettings();
     const [tab, setTab] = useState(0);
     const [menuOpen, setMenuOpen] = useState(false);
@@ -48,7 +48,8 @@ export default function SourceScreen() {
 
     const header = useCollapsingHeader(TABS.length);
     const sel = useSelection();
-    const { items, byId, dueCount, learnableCount } = useSourceWords(words, progress, level);
+    const { items: sourceItems, byId, dueCount, learnableCount } = useSourceWords(words, progress, level);
+    const items = useMemo(() => [...sourceItems].sort((a, b) => Number(a.id) - Number(b.id)), [sourceItems]);
 
     const { clear: clearSelection, toggle, selectAll } = sel;
 
@@ -118,6 +119,8 @@ export default function SourceScreen() {
                 box={item.box}
                 status={item.status}
                 dimmed={item.dimmed}
+                onMarkKnown={markMastered}
+                onMarkUnknown={resetToBox1}
                 selected={selected.has(item.id)}
                 selecting={selecting}
                 onToggle={toggle}
@@ -252,7 +255,7 @@ export default function SourceScreen() {
                 scrollIndicatorInsets={{ top: header.scrollIndicatorTop }}
                 contentContainerStyle={[
                     styles.list,
-                    { paddingTop: header.listTop, minHeight: header.listMinHeight },
+                    { paddingTop: header.listTop, paddingBottom: selecting ? 170 : 120, minHeight: header.listMinHeight },
                 ]}
                 ListEmptyComponent={
                     <Text style={styles.empty}>
@@ -350,7 +353,7 @@ const styles = StyleSheet.create({
     flex: { flex: 1 },
     center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     empty: { fontSize: 16, color: colors.sub, textAlign: 'center', marginTop: 24 },
-    list: { paddingHorizontal: 12, paddingVertical: 12, gap: 12 },
+    list: { paddingHorizontal: 12, paddingBottom: 170, gap: 4 },
     mediaWrapper: {flex: 1, flexDirection: 'row', paddingHorizontal: 20},
     mediaColumns: { gap: 12, justifyContent: 'flex-start' },
     downloadWrap: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, paddingTop: 64, paddingBottom: 48, gap: 12 },

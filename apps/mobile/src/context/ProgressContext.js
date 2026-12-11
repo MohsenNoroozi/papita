@@ -124,6 +124,23 @@ export function ProgressProvider({ children }) {
         [commit]
     );
 
+    // بازگرداندن هر واژه به جعبه ۱، حتی اگر قبلاً در جعبه‌ای دیگر یا جعبه ۵ باشد.
+    const resetToBox1 = useCallback(
+        (ids) => {
+            const now = Date.now();
+            const next = { ...ref.current };
+            const changed = [];
+            for (const id of ids) {
+                const entry = startEntry(now);
+                if (next[id]?.box === entry.box && next[id]?.due === entry.due) continue;
+                next[id] = entry;
+                changed.push(id);
+            }
+            if (changed.length > 0) commit(next, changed);
+        },
+        [commit]
+    );
+
     // حذف کلمه‌ها از همه جعبه‌ها
     const removeFromBoxes = useCallback(
         (ids) => {
@@ -249,6 +266,7 @@ export function ProgressProvider({ children }) {
                 getSeen,
                 setEntry,
                 addToBox1,
+                resetToBox1,
                 markMastered,
                 removeFromBoxes,
                 markSeen,
