@@ -151,6 +151,7 @@ type MediaRaw = {
   id: number
   source_id: number
   type: string
+  name: string
   title: string
   description: string | null
   thumbnail_url: string | null
@@ -160,7 +161,7 @@ type MediaRaw = {
 }
 
 const MEDIA_COLUMNS =
-    "id, source_id, type, title, description, thumbnail_url, storage_path, position, phrases(count)"
+    "id, source_id, type, name, title, description, thumbnail_url, storage_path, position, phrases(count)"
 
 const toMedia = (r: MediaRaw): MediaItem => ({
   id: r.id,

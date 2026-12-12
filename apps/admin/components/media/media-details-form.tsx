@@ -20,6 +20,7 @@ type Props = {
         id: number
         sourceId: number
         type: MediaType
+        name: string
         title: string | null
         description: string | null
         position: number
@@ -29,6 +30,7 @@ type Props = {
 export function MediaDetailsForm({ media }: Props) {
     const initial = {
         type: media.type as string,
+        name: media.name,
         title: media.title ?? "",
         description: media.description ?? "",
         position: String(media.position),
@@ -62,7 +64,18 @@ export function MediaDetailsForm({ media }: Props) {
                     <form onSubmit={handleSubmit}>
                         <FieldGroup>
                             <div className="grid gap-4 md:grid-cols-2">
-                                <Field className="md:col-span-2">
+                                <Field>
+                                    <FieldLabel htmlFor="media-name">نام یکتا</FieldLabel>
+                                    <Input
+                                        id="media-name"
+                                        dir="auto"
+                                        maxLength={200}
+                                        required
+                                        value={form.name}
+                                        onChange={(e) => set("name")(e.target.value)}
+                                    />
+                                </Field>
+                                <Field>
                                     <FieldLabel htmlFor="media-title">عنوان</FieldLabel>
                                     <Input
                                         id="media-title"

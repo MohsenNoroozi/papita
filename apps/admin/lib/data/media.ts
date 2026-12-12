@@ -8,6 +8,7 @@ export type MediaDetail = {
     sourceId: number
     sourceTitle: string | null
     type: MediaType
+    name: string
     title: string | null
     description: string | null
     thumbnailPath: string | null
@@ -20,6 +21,7 @@ type MediaRecord = {
     id: number
     source_id: number
     type: MediaType
+    name: string
     title: string | null
     description: string | null
     thumbnail_url: string | null
@@ -33,7 +35,7 @@ export const getMedia = cache(async (id: number): Promise<MediaDetail | null> =>
     const supabase = await createClient()
     const { data, error } = await supabase
         .from("media")
-        .select("id, source_id, type, title, description, thumbnail_url, storage_path, position, sources(title)")
+        .select("id, source_id, type, name, title, description, thumbnail_url, storage_path, position, sources(title)")
         .eq("id", id)
         .is("deleted_at", null)
         .maybeSingle()
@@ -47,6 +49,7 @@ export const getMedia = cache(async (id: number): Promise<MediaDetail | null> =>
         sourceId: r.source_id,
         sourceTitle: source?.title ?? null,
         type: r.type,
+        name: r.name,
         title: r.title,
         description: r.description,
         thumbnailPath: r.thumbnail_url,

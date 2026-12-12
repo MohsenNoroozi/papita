@@ -75,7 +75,7 @@ async function removeObject(path: string | null | undefined, mediaId: number) {
 }
 
 // ------------------------------------------------------------
-// آپلود: ۱) گرفتن signed URL  ۲) آپلود مستقیم از مرورگر  ۳) ثبت مسیر
+// آپلود: ۱) گرفتن signed URL۲) آپلود مستقیم از مرورگر۳) ثبت مسیر
 // ------------------------------------------------------------
 export async function createMediaUploadUrl(
     mediaId: number,
@@ -257,15 +257,18 @@ export async function deleteMedia(mediaId: number): Promise<ActionResult> {
 // ------------------------------------------------------------
 export async function updateMedia(
     mediaId: number,
-    input: { type: string; title: string; description: string; position: string }
+    input: { type: string; name: string; title: string; description: string; position: string }
 ): Promise<ActionResult> {
     if (!isId(mediaId)) return fail(INVALID)
 
+    const name = text(input.name)
     const title = nullable(input.title)
     const description = nullable(input.description)
     const position = Number(toLatinDigits(text(input.position)))
 
     if (!isMediaType(input.type)) return fail("نوع مدیا نامعتبر است")
+    if (!name) return fail("نام مدیا را وارد کنید")
+    if (name.length > 200) return fail("نام مدیا خیلی طولانی است")
     if (title && title.length > 200) return fail("عنوان خیلی طولانی است")
     if (description && description.length > 2000) return fail("توضیحات خیلی طولانی است")
     if (!Number.isInteger(position) || position < 0) return fail("جایگاه باید عدد صحیح و صفر یا بزرگ‌تر باشد")
@@ -275,10 +278,11 @@ export async function updateMedia(
 
     const { data, error } = await auth.supabase
         .from("media")
-        .update({ type: input.type, title, description, position })
+        .update({ type: input.type, name, title, description, position })
         .eq("id", mediaId)
         .is("deleted_at", null)
         .select("id")
+    if (error?.code === "23505") return fail("این نام قبلاً برای مدیای دیگری ثبت شده است")
     if (error) return fail(GENERIC)
     if (!data?.length) return fail("دسترسی لازم را ندارید")
 

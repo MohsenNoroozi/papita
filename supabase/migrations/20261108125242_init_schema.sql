@@ -101,6 +101,7 @@ create table media
     id            bigint primary key generated always as identity,
     source_id     bigint not null references sources (id) on delete cascade on update cascade,
     type          text   not null default 'video',
+    name          text   not null,
     title         text   not null,
     description   text,
     storage_path  text,
@@ -110,6 +111,8 @@ create table media
     updated_at    bigint not null default now_ms(),
     deleted_at    bigint, -- null = حذف نشده
     constraint media_type_check check (type in ('audio', 'video')),
+    constraint media_name_not_blank check (btrim(name) <> ''),
+    constraint media_name_uq unique (name),
     constraint media_position_check check (position >= 0),
     constraint media_storage_path_not_blank check (btrim(storage_path) <> '')
 );
@@ -653,7 +656,7 @@ create function media_changes(since_ms bigint)
 $$
 select jsonb_build_object(
                'media', coalesce((select jsonb_agg(jsonb_build_object(
-                'id', id, 'sourceId', source_id, 'type', type, 'title', title,
+                'id', id, 'sourceId', source_id, 'type', type, 'name', name, 'title', title,
                 'description', description, 'storagePath', storage_path,
                 'thumbnailUrl', thumbnail_url, 'position', position,
                 'createdAt', created_at, 'updatedAt', updated_at, 'deletedAt', deleted_at))

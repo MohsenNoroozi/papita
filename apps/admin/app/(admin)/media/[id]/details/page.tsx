@@ -58,6 +58,7 @@ export default async function MediaDetailsPage({params}: { params: Promise<{ id:
                     id: media.id,
                     sourceId: media.sourceId,
                     type: media.type,
+                    name: media.name,
                     title: media.title,
                     description: media.description,
                     position: media.position,
