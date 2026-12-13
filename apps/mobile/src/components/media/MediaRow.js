@@ -4,9 +4,9 @@ import { Image } from 'expo-image';
 import Text from '@/components/AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '@/theme';
-import {resolveMediaUrl} from "@/lib/avatar";
+import {resolveMediaUrl} from '@/lib/avatar';
 
-const MediaRow = React.memo(function MediaRow({ id, type, title, description, thumb, thumbnailUrl, onPress }) {
+const MediaRow = React.memo(function MediaRow({ id, type, title, description, thumb, thumbnailUrl, onPress, style }) {
     const press = useCallback(() => onPress(id), [onPress, id]);
     const [imageUri, setImageUri] = React.useState(thumb || null);
     React.useEffect(() => {
@@ -23,7 +23,7 @@ const MediaRow = React.memo(function MediaRow({ id, type, title, description, th
         return () => { alive = false; };
     }, [thumb, thumbnailUrl]);
     return (
-        <Pressable onPress={press} style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
+        <Pressable onPress={press} style={({ pressed }) => [styles.card, style, pressed && styles.pressed]}>
             <View style={styles.cover}>
                 {imageUri ? <Image source={{ uri: imageUri }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" /> : (
                     <View style={styles.icon}><Ionicons name={type === 'audio' ? 'musical-notes' : 'videocam'} size={30} color={colors.primary} /></View>
@@ -40,7 +40,7 @@ const MediaRow = React.memo(function MediaRow({ id, type, title, description, th
 export default MediaRow;
 
 const styles = StyleSheet.create({
-    card: { flex: 1, minWidth: 0, overflow: 'hidden', backgroundColor: colors.card, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border ?? 'rgba(0,0,0,0.08)' },
+    card: { minWidth: 0, overflow: 'hidden', backgroundColor: colors.card, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border ?? 'rgba(0,0,0,0.08)' },
     pressed: { opacity: 0.88, transform: [{ scale: 0.985 }] },
     cover: { width: '100%', aspectRatio: 1.45, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
     icon: { width: 54, height: 54, borderRadius: 18, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },

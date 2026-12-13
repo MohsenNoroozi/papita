@@ -1,62 +1,42 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, FlatList, RefreshControl, Switch, StyleSheet, ActivityIndicator, Alert } from 'react-native';
-import Text from '@/components/AppText';
+import { View, FlatList, RefreshControl, StyleSheet, ActivityIndicator, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-
 import { useCatalog } from '@/context/CatalogContext';
-import { useProgress } from '@/context/ProgressContext';
-import { useSettings } from '@/context/SettingsContext';
 import { useBarInset } from '@/context/BarInsetContext';
 import useRemoteSources from '@/hooks/useRemoteSources';
-import { isRelevant } from '@/leitner';
-import { colors } from '@/theme';
+import Text from '@/components/AppText';
 import Button from '@/components/Button';
 import CollectionRow from '@/components/CollectionRow';
+import { colors } from '@/theme';
 
 const keyExtractor = (s) => s.key;
 
 // فهرست همه collectionها و منابع از سرور (نیاز به اینترنت)
 export default function SourcesScreen() {
     const router = useRouter();
-    const { getWordsOfSource, isDownloaded, registerRemote } = useCatalog();
-    const { progress } = useProgress();
-    const { level, hideEasySources, setHideEasySources } = useSettings();
+    const { registerRemote } = useCatalog();
     const barInset = useBarInset();
-    const remote = useRemoteSources();
+    const { status, collections, sources, reload } = useRemoteSources();
     const [pulling, setPulling] = useState(false);
 
     // صفحه منبعِ دریافت‌نشده عنوان و تصویرش را از همین فهرست می‌گیرد
     useEffect(() => {
-        registerRemote(remote.sources);
-    }, [remote.sources, registerRemote]);
+        registerRemote(sources);
+    }, [sources, registerRemote]);
 
     const onRefresh = useCallback(async () => {
         setPulling(true);
-        const ok = await remote.reload();
+        const ok = await reload();
         setPulling(false);
         if (!ok) Alert.alert('به‌روزرسانی نشد', 'اتصال به سرور برقرار نشد. اینترنت را بررسی کن.');
-    }, [remote]);
-
-    const allRows = useMemo(
-        () =>
-            remote.sources.map((s) => {
-                const downloaded = isDownloaded(s.id);
-                const words = downloaded ? getWordsOfSource(s.id) : [];
-                const relevant = words.filter((w) => isRelevant(w, progress, level));
-                // فقط منبع دریافت‌شده‌ای که همه کلماتش پایین‌تر از سطح کاربر است کم‌رنگ می‌شود
-                return { source: s, downloaded, dimmed: words.length > 0 && relevant.length === 0 };
-            }),
-        [remote.sources, isDownloaded, getWordsOfSource, progress, level]
-    );
-
-    const hasDimmed = allRows.some((r) => r.dimmed);
+    }, [reload]);
 
     // گروه‌بندی بر اساس collection؛ منابع بدون collection در بخش «سایر»
     const sections = useMemo(() => {
-        const rows = hideEasySources ? allRows.filter((r) => !r.dimmed) : allRows;
-        const known = new Set(remote.collections.map((c) => c.id));
-        const out = remote.collections.map((c) => ({
+        const rows = sources.map((s) => ({ source: s }));
+        const known = new Set(collections.map((c) => c.id));
+        const out = collections.map((c) => ({
             key: `c${c.id}`,
             title: c.title,
             rows: rows.filter((r) => r.source.collectionId === c.id),
@@ -64,18 +44,18 @@ export default function SourcesScreen() {
         const orphans = rows.filter((r) => !known.has(r.source.collectionId));
         if (orphans.length) out.push({ key: 'other', title: 'سایر', rows: orphans });
         return out.filter((s) => s.rows.length > 0);
-    }, [allRows, remote.collections, hideEasySources]);
+    }, [sources, collections]);
 
     const openSource = useCallback((id) => router.push(`/source/${id}`), [router]);
 
     let empty;
-    if (remote.status === 'loading') {
+    if (status === 'loading') {
         empty = <ActivityIndicator size="large" style={styles.loader} />;
-    } else if (remote.status === 'error') {
+    } else if (status === 'error') {
         empty = (
             <View style={styles.errorBox}>
                 <Text style={styles.empty}>برای مشاهده منابع باید به اینترنت وصل باشی</Text>
-                <Button title="تلاش دوباره" onPress={remote.reload} />
+                <Button title="تلاش دوباره" onPress={reload} />
             </View>
         );
     } else {
@@ -93,12 +73,6 @@ export default function SourcesScreen() {
                 ListHeaderComponent={
                     <View style={styles.header}>
                         <Text style={styles.pageTitle}>منابع</Text>
-                        {hasDimmed && (
-                            <View style={styles.toggleRow}>
-                                <Text style={styles.toggleText}>پنهان کردن منابع پایین‌تر از سطح من</Text>
-                                <Switch value={hideEasySources} onValueChange={setHideEasySources} />
-                            </View>
-                        )}
                     </View>
                 }
                 ListEmptyComponent={empty}
@@ -120,8 +94,6 @@ const styles = StyleSheet.create({
     header: { paddingHorizontal: 20, marginBottom: 16 },
     wrapper: { paddingHorizontal: 20, marginBottom: 16 },
     pageTitle: { fontSize: 32, fontWeight: '800', color: colors.text, marginBottom: 6 },
-    toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    toggleText: { fontSize: 14, color: colors.sub },
     sep: { height: 8 },
     loader: { marginTop: 40 },
     errorBox: { paddingHorizontal: 20, gap: 16, marginTop: 40 },

@@ -17,7 +17,6 @@ const WordRow = React.memo(
             fa,
             box,
             status,
-            dimmed,
             selected,
             selecting,
             onToggle,
@@ -59,7 +58,7 @@ const WordRow = React.memo(
                     <Pressable
                         onPress={selecting ? toggle : undefined}
                         onLongPress={onToggle ? toggle : undefined}
-                        style={[styles.row, dimmed && styles.dimmed, selected && styles.selected]}
+                        style={[styles.row, selected && styles.selected]}
                     >
                         <SpeakButton text={en} size={18}/>
                         <View style={styles.wordCol}>
@@ -79,7 +78,7 @@ const WordRow = React.memo(
 export default WordRow;
 
 const styles = StyleSheet.create({
-    swipeWrap: {position: 'relative', overflow: 'hidden', borderRadius: 8},
+    swipeWrap: {position: 'relative', overflow: 'hidden', borderRadius: 12},
     knownReveal: {
         position: 'absolute',
         top: 0,
@@ -95,13 +94,12 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         gap: 12,
         backgroundColor: colors.card,
-        borderRadius: 8,
+        borderRadius: 12,
         paddingVertical: 4,
         paddingHorizontal: 12,
         borderWidth: 2,
         borderColor: 'transparent',
     },
-    dimmed: {opacity: 0.45},
     selected: {backgroundColor: colors.primarySoft, borderColor: colors.primary},
     wordCol: {flex: 1, gap: 4},
     en: {fontSize: 18, fontWeight: '700', color: colors.text, textAlign: 'left'},

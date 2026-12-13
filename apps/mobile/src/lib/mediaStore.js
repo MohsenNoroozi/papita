@@ -48,9 +48,35 @@ const removeFiles = (names) =>
 // نسخه محلی (کاملاً آفلاین)؛ null = هنوز دانلود نشده یا فایلش از بین رفته
 export async function loadLocal(id) {
     const rec = await readRecord(id);
-    if (!rec || !(await exists(rec.file))) return null;
+    if (!rec || !rec.file || !(await exists(rec.file))) return null;
     if (rec.thumb && !(await exists(rec.thumb))) rec.thumb = null;
     return toLocal(rec);
+}
+
+// Download a thumbnail without downloading the media file. Source bundles use
+// this so their video covers remain available while the device is offline.
+export async function cacheMediaThumbnail(id, thumbnailUrl) {
+    if (!thumbnailUrl) return null;
+    const old = await readRecord(id);
+    if (old?.thumb && await exists(old.thumb)) return DIR + old.thumb;
+
+    const { resolveMediaThumbnail } = await import('./media');
+    const url = await resolveMediaThumbnail(thumbnailUrl);
+    if (!url) return null;
+
+    const stamp = Date.now();
+    const thumb = await download(url, `${id}-${stamp}-thumb.${extOf(thumbnailUrl, 'jpg')}`);
+    const rec = old
+        ? { ...old, thumb, media: { ...old.media, thumbnail_url: thumbnailUrl } }
+        : { v: 1, media: { id, thumbnail_url: thumbnailUrl }, phrases: [], file: null, thumb, downloadedAt: stamp };
+    try {
+        await AsyncStorage.setItem(key(id), JSON.stringify(rec));
+    } catch (e) {
+        await removeFiles([thumb]);
+        throw e;
+    }
+    await removeFiles([old?.thumb]);
+    return DIR + thumb;
 }
 
 // handle = { current } تا بیرون بتواند دانلود را لغو کند (cancelAsync)

@@ -10,7 +10,7 @@ export const SOURCE_CARD_WIDTH = 148;
 const COVER_HEIGHT = 148;
 
 // کارت یک منبع: کاور + عنوان (حداکثر دو خط با ...)
-const SourceCard = React.memo(function SourceCard({ id, title, imageUrl, dimmed, onPress }) {
+const SourceCard = React.memo(function SourceCard({ id, title, imageUrl, onPress }) {
     const press = useCallback(() => onPress(id), [onPress, id]);
 
     return (
@@ -18,7 +18,7 @@ const SourceCard = React.memo(function SourceCard({ id, title, imageUrl, dimmed,
             onPress={press}
             accessibilityRole="button"
             accessibilityLabel={title}
-            style={({ pressed }) => [styles.card, dimmed && styles.dimmed, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.card, pressed && styles.pressed]}
         >
             <View style={styles.cover}>
                 {imageUrl ? (
@@ -70,6 +70,5 @@ const styles = StyleSheet.create({
         textAlign: 'left',
         writingDirection: 'ltr',
     },
-    dimmed: { opacity: 0.5 },
     pressed: { opacity: 0.9, transform: [{ scale: 0.97 }] },
 });

@@ -44,11 +44,10 @@ export function SettingsProvider({ children }) {
     const setAutoSpeak = useCallback((value) => update({ autoSpeak: value }), [update]);
     const setDeckSize = useCallback((value) => update({ deckSize: value }), [update]);
     const setLevel = useCallback((value) => update({ level: value }), [update]);
-    const setHideEasySources = useCallback((value) => update({ hideEasySources: value }), [update]);
 
     return (
         <Ctx.Provider
-            value={{ ...settings, ready, setAutoSpeak, setDeckSize, setLevel, setHideEasySources, updateSettings: update }}
+            value={{ ...settings, ready, setAutoSpeak, setDeckSize, setLevel, updateSettings: update }}
         >
             {children}
         </Ctx.Provider>

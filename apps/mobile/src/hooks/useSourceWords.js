@@ -20,10 +20,10 @@ export default function useSourceWords(words, progress, level) {
                 id: w.id,
                 en: w.en,
                 fa: w.fa,
+                level: w.level,
                 box: entry?.box,
                 status,
                 learnable,
-                dimmed: !entry && !learnable, // پایین‌تر از سطح و بیرون از جعبه
             };
             byId.set(w.id, row);
             if (status.isDue) dueCount += 1;

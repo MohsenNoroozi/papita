@@ -62,7 +62,7 @@ export default function useCollapsingHeader(tabCount) {
             onScroll,
             animateToTab,
             listTop: tabsStart + TABS_H + 10,
-            listMinHeight: height + tabsD,
+            listMinHeight: height + tabsStart,
             scrollIndicatorTop: headerBottom + TABS_H,
             tabsY: clamp([0, tabsD], [tabsStart, tabsEnd]),
             titleY: clamp([0, titleD], [titleStart, titleEnd]),

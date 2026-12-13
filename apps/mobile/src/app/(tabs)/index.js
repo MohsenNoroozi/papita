@@ -12,7 +12,6 @@ import {useSettings} from '@/context/SettingsContext';
 import {useRefresh} from '@/context/RefreshContext';
 import {getDueWords, countBoxes} from '@/leitner';
 import CollectionRow from '@/components/CollectionRow';
-import {isRelevant} from '@/leitner';
 import {colors} from '@/theme';
 import Button from '@/components/Button';
 import {inspectStorage, wipeLocal} from '@/storage';
@@ -34,7 +33,7 @@ const HERO_HEIGHT = Math.max(300, height * 0.4);
 export default function Home() {
     const router = useRouter();
     const insets = useSafeAreaInsets();
-    const {words, sources, collections, getWordsOfSource, isDownloaded} = useCatalog();
+    const {words, sources, collections} = useCatalog();
     const {refreshing, refreshAll} = useRefresh();
     const {level} = useSettings();
     const {profile} = useProfile();
@@ -73,11 +72,7 @@ export default function Home() {
     }, [words, progress, level]);
 
     const collectionRows = useMemo(() => {
-        const allRows = sources.map((source) => {
-            const sourceWords = getWordsOfSource(source.id);
-            const relevant = sourceWords.filter((word) => isRelevant(word, progress, level));
-            return {source, downloaded: isDownloaded(source.id), dimmed: sourceWords.length > 0 && relevant.length === 0};
-        });
+        const allRows = sources.map((source) => ({source}));
         const known = new Set(collections.map((collection) => collection.id));
         const grouped = collections.map((collection) => ({
             key: `c${collection.id}`,
@@ -87,7 +82,7 @@ export default function Home() {
         const orphans = allRows.filter((row) => !known.has(row.source.collectionId));
         if (orphans.length) grouped.push({key: 'other', title: 'سایر', rows: orphans});
         return grouped.filter((section) => section.rows.length).slice(0, 3);
-    }, [sources, collections, getWordsOfSource, isDownloaded, progress, level]);
+    }, [sources, collections]);
     const openSource = useCallback((id) => router.push(`/source/${id}`), [router]);
 
     if (!ready) {

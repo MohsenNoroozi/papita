@@ -39,7 +39,7 @@ select jsonb_build_object(
                'media', coalesce((select jsonb_agg(jsonb_build_object(
                                                            'id', m.id, 'type', m.type, 'name', m.name, 'title', m.title,
                                                            'description', m.description, 'thumbnail_url', m.thumbnail_url,
-                                                           'position', m.position)
+                                                           'thumbnail_url', m.thumbnail_url, 'position', m.position)
                                                    order by m.position, m.id)
                                   from public.media m
                                   where m.source_id = s.id

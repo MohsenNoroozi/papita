@@ -1,37 +1,47 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Animated, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Animated, Pressable, RefreshControl, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Image } from 'expo-image';
 import { resolveAvatarUrl } from '@/lib/avatar';
 import Text from '@/components/AppText';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-
+import SourceFilterSheet, { STATUS_OPTIONS, LEVEL_OPTIONS } from '@/components/SourceFilterSheet';
 import { useCatalog } from '@/context/CatalogContext';
 import { useProgress } from '@/context/ProgressContext';
 import { useSettings } from '@/context/SettingsContext';
-import { colors } from '@/theme';
 import useCollapsingHeader from '@/hooks/useCollapsingHeader';
 import useSelection from '@/hooks/useSelection';
 import useSourceWords from '@/hooks/useSourceWords';
-import CollapsingHeader from '@/components/CollapsingHeader';
 import ScreenHeader from '@/components/ScreenHeader';
 import SelectionBar from '@/components/SelectionBar';
-import FloatingBar, { useFloatingBarSpace } from '@/components/FloatingBar';
 import DeckSizeMenu from '@/components/DeckSizeMenu';
-import { Ionicons } from '@expo/vector-icons';
 import Button from '@/components/Button';
+import FloatingBar, { useFloatingBarSpace } from '@/components/FloatingBar';
 import ProgressBar from '@/components/ProgressBar';
-import MediaRow from '@/components/media/MediaRow';
-import WordRow from '@/components/WordRow';
 import Notification from '@/components/Notification';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import CollapsingHeader from '@/components/CollapsingHeader';
+import MediaRow from '@/components/media/MediaRow';
+import WordRow from '@/components/WordRow';
+import { colors } from '@/theme';
+import { Ionicons } from '@expo/vector-icons';
 
 const TABS = [
     { key: 'words', label: 'واژه‌ها' },
     { key: 'videos', label: 'مدیا' },
 ];
+const DEFAULT_STATUSES = ['new', 'due', 'later'];
+const statusKeyOf = (s) => s.kind === 'new' ? 'new' : s.kind === 'due' || s.kind === 'overdue' ? 'due' : s.kind === 'later' ? 'later' : 'mastered';
+const toggleIn = (set, key) => {
+    const next = new Set(set);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    return next;
+};
 const keyExtractor = (r) => String(r.id);
 
 export default function SourceScreen() {
+    const { width: screenWidth } = useWindowDimensions();
+    const mediaCardWidth = (screenWidth - 24 - 12) / 2;
     const router = useRouter();
     const { id } = useLocalSearchParams();
     const sourceId = Number(id);
@@ -50,6 +60,43 @@ export default function SourceScreen() {
     const sel = useSelection();
     const { items: sourceItems, byId, dueCount, learnableCount } = useSourceWords(words, progress, level);
     const items = useMemo(() => [...sourceItems].sort((a, b) => Number(a.id) - Number(b.id)), [sourceItems]);
+
+    // مقدارهای پیش‌فرض فقط هنگام mount ست می‌شوند
+    const [filterOpen, setFilterOpen] = useState(false);
+    const [query, setQuery] = useState('');
+    const [statusFilter, setStatusFilter] = useState(() => new Set(DEFAULT_STATUSES));
+    const [levelFilter, setLevelFilter] = useState(() => new Set(level != null ? [level] : []));
+
+    const filteredItems = useMemo(() => {
+        const q = query.trim().toLowerCase();
+        return items.filter((r) => {
+            if (statusFilter.size && !statusFilter.has(statusKeyOf(r.status))) return false;
+            if (levelFilter.size && r.level != null && !levelFilter.has(r.level)) return false;
+            if (q && !r.en.toLowerCase().includes(q) && !r.fa.includes(q)) return false;
+            return true;
+        });
+    }, [items, query, statusFilter, levelFilter]);
+
+    // توضیح فیلترهای فعال برای حالت «کلمه‌ای پیدا نشد»
+    const filterSummary = useMemo(() => {
+        const labelsOf = (options, selected) =>
+            options.filter((o) => selected.has(o.key)).map((o) => o.label).join('، ');
+        const lines = [];
+        const statuses = labelsOf(STATUS_OPTIONS, statusFilter);
+        const levels = labelsOf(LEVEL_OPTIONS, levelFilter);
+        if (statuses) lines.push(`وضعیت کلمه: ${statuses}`);
+        if (levels) lines.push(`سطح کلمه: ${levels}`);
+        if (query.trim()) lines.push(`جستجو: ${query.trim()}`);
+        return lines.join('\n');
+    }, [statusFilter, levelFilter, query]);
+
+    const onToggleStatus = useCallback((k) => setStatusFilter((s) => toggleIn(s, k)), []);
+    const onToggleLevel = useCallback((k) => setLevelFilter((s) => toggleIn(s, k)), []);
+    const onOpenFilter = useCallback(() => {
+        setMenuOpen(false);
+        setFilterOpen(true);
+    }, []);
+    const onCloseFilter = useCallback(() => setFilterOpen(false), []);
 
     const { clear: clearSelection, toggle, selectAll } = sel;
 
@@ -81,9 +128,9 @@ export default function SourceScreen() {
     const onOpenMedia = useCallback((mid) => router.push(`/(session)/media?id=${mid}`), [router]);
     const renderMediaItem = useCallback(
         ({ item }) => (
-            <MediaRow id={item.id} type={item.type} title={item.title} description={item.description} thumb={item.thumb} thumbnailUrl={item.thumbnail_url} onPress={onOpenMedia} />
+            <MediaRow id={item.id} type={item.type} title={item.title} description={item.description} thumb={item.thumb} thumbnailUrl={item.thumbnail_url} onPress={onOpenMedia} style={{ width: mediaCardWidth }} />
         ),
-        [onOpenMedia]
+        [mediaCardWidth, onOpenMedia]
     );
 
     // با ترک صفحه، منو بسته و انتخاب‌ها پاک شود
@@ -118,7 +165,6 @@ export default function SourceScreen() {
                 fa={item.fa}
                 box={item.box}
                 status={item.status}
-                dimmed={item.dimmed}
                 onMarkKnown={markMastered}
                 onMarkUnknown={resetToBox1}
                 selected={selected.has(item.id)}
@@ -231,7 +277,7 @@ export default function SourceScreen() {
             <Animated.FlatList
                 key={isWordsTab ? 'words-list' : 'media-grid'}
                 style={styles.flex}
-                data={isWordsTab ? items : mediaItems}
+                data={isWordsTab ? filteredItems : mediaItems}
                 extraData={isWordsTab ? selected : mediaItems}
                 keyExtractor={keyExtractor}
                 renderItem={isWordsTab ? renderItem : renderMediaItem}
@@ -255,12 +301,25 @@ export default function SourceScreen() {
                 scrollIndicatorInsets={{ top: header.scrollIndicatorTop }}
                 contentContainerStyle={[
                     styles.list,
-                    { paddingTop: header.listTop, paddingBottom: selecting ? 170 : 120, minHeight: header.listMinHeight },
+                    {
+                        paddingTop: header.listTop,
+                        paddingBottom: selecting ? 170 : 120,
+                        minHeight: header.listMinHeight
+                    },
                 ]}
                 ListEmptyComponent={
-                    <Text style={styles.empty}>
-                        {isWordsTab ? 'کلمه‌ای برای این منبع پیدا نشد' : 'برای این منبع هنوز مدیایی ثبت نشده'}
-                    </Text>
+                    isWordsTab ? (
+                        <View style={styles.emptyWrap}>
+                            <Text style={styles.empty}>
+                                {words.length > 0 ? 'کلمه‌ای با این فیلترها پیدا نشد!' : 'کلمه‌ای برای این منبع پیدا نشد!'}
+                            </Text>
+                            {words.length > 0 && !!filterSummary && (
+                                <Text style={styles.emptyFilters}>{filterSummary}</Text>
+                            )}
+                        </View>
+                    ) : (
+                        <Text style={styles.empty}>برای این منبع هنوز مدیایی ثبت نشده</Text>
+                    )
                 }
             />
 
@@ -290,6 +349,12 @@ export default function SourceScreen() {
                     safeBottom={true}
                     style={{}}
                     items={[
+                        {
+                            key: 'settings',
+                            icon: 'menu',
+                            label: 'تنظیمات',
+                            onPress: onOpenFilter,
+                        },
                         {
                             key: 'learn',
                             icon: 'sparkles',
@@ -335,6 +400,20 @@ export default function SourceScreen() {
                 onHide={() => setSuccessMessage('')}
             />
 
+            {isWordsTab && (
+                <SourceFilterSheet
+                    visible={filterOpen}
+                    onClose={onCloseFilter}
+                    query={query}
+                    onQueryChange={setQuery}
+                    statuses={statusFilter}
+                    onToggleStatus={onToggleStatus}
+                    levels={levelFilter}
+                    onToggleLevel={onToggleLevel}
+                    resultCount={filteredItems.length}
+                />
+            )}
+
             <ConfirmDialog
                 visible={confirmKnown}
                 title={`انتقال ${sel.count} کلمه به جعبه 5`}
@@ -353,7 +432,9 @@ const styles = StyleSheet.create({
     flex: { flex: 1 },
     center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     empty: { fontSize: 16, color: colors.sub, textAlign: 'center', marginTop: 24 },
-    list: { paddingHorizontal: 12, paddingBottom: 170, gap: 4 },
+    emptyWrap: { marginTop: 24, gap: 6, alignItems: 'center' },
+    emptyFilters: { fontSize: 14, lineHeight: 28, color: colors.sub, textAlign: 'center' },
+    list: { paddingHorizontal: 12, paddingBottom: 170, gap: 8 },
     mediaWrapper: {flex: 1, flexDirection: 'row', paddingHorizontal: 20},
     mediaColumns: { gap: 12, justifyContent: 'flex-start' },
     downloadWrap: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, paddingTop: 64, paddingBottom: 48, gap: 12 },

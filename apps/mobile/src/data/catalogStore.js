@@ -98,10 +98,14 @@ export function mergeSource(collections, data) {
 
     // Keep the server thumbnail path in the catalog record. The source screen reads
     // this list offline, so it must not depend on a fresh media query.
-    const sourceMedia = (data.media ?? []).map((media) => ({
-        ...media,
-        thumbnail_url: media.thumbnail_url ?? null,
-    }));
+    const sourceMedia = (data.media ?? []).map((media) => {
+        const previousMedia = previous.get(sourceId)?.media?.find((item) => item.id === media.id);
+        return {
+            ...media,
+            thumbnail_url: media.thumbnail_url ?? null,
+            thumb: media.thumb ?? previousMedia?.thumb ?? null,
+        };
+    });
 
     const light = data.siblings.map((s) => {
         const prev = previous.get(s.id);

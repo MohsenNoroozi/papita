@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { loadCollections, fetchSourceBundle, saveSourceBundle, hasContent } from '@/data/catalogStore';
-import { downloadMedia, loadLocal } from '@/lib/mediaStore';
+import { cacheMediaThumbnail, downloadMedia, loadLocal } from '@/lib/mediaStore';
 
 const Ctx = createContext(null);
 const NO_MEDIA_PATH = 'media has no storage_path'; // مدیایی که روی سرور فایل ندارد؛ از آن می‌گذریم
@@ -79,8 +79,17 @@ export function CatalogProvider({ children }) {
                 for (let i = 0; i < total; i++) {
                     const id = data.media[i].id;
                     try {
-                        if (force || !(await loadLocal(id))) {
+                        const localMedia = await loadLocal(id);
+                        if (data.media[i].thumbnail_url && !localMedia?.thumb) {
+                            const thumb = await cacheMediaThumbnail(id, data.media[i].thumbnail_url).catch(() => null);
+                            if (thumb) data.media[i].thumb = thumb;
+                        } else if (localMedia?.thumb) {
+                            data.media[i].thumb = localMedia.thumb;
+                        }
+                        if (force || !localMedia) {
                             await downloadMedia(id, { onProgress: (p) => report((i + p) / total) });
+                            const refreshed = await loadLocal(id);
+                            if (refreshed?.thumb) data.media[i].thumb = refreshed.thumb;
                         }
                     } catch (e) {
                         if (e?.message !== NO_MEDIA_PATH) throw e;
@@ -106,7 +115,13 @@ export function CatalogProvider({ children }) {
         let ok = true;
         for (const id of ids) {
             try {
-                await save(await fetchSourceBundle(id));
+                const data = await fetchSourceBundle(id);
+                for (const media of data.media ?? []) {
+                    const local = await loadLocal(media.id);
+                    if (local?.thumb) media.thumb = local.thumb;
+                    else if (media.thumbnail_url) media.thumb = await cacheMediaThumbnail(media.id, media.thumbnail_url).catch(() => null);
+                }
+                await save(data);
             } catch (e) {
                 if (e?.message !== NOT_FOUND) ok = false; // منبع حذف‌شده از سرور: نسخه محلی می‌ماند
             }
