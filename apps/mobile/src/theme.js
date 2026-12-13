@@ -13,6 +13,7 @@ export const colors = {
     danger: '#DC2626',
     dangerSoft: '#FEE2E2',
     gold: '#F5B301',
+    goldSoft: '#FEF3C7',
     starEmpty: '#CBD5E1',
 
     // نوار پایین

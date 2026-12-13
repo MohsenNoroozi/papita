@@ -72,6 +72,8 @@ export default function SourceScreen() {
             return true;
         });
     }, [items, query, statusFilter, levelFilter]);
+    const removeOnKnown = statusFilter.size > 0 && !statusFilter.has('mastered');
+    const removeOnUnknown = statusFilter.size > 0 && !statusFilter.has('later');
 
     // توضیح فیلترهای فعال برای حالت «کلمه‌ای پیدا نشد»
     const filterSummary = useMemo(() => {
@@ -167,12 +169,14 @@ export default function SourceScreen() {
                 status={item.status}
                 onMarkKnown={markMastered}
                 onMarkUnknown={resetToBox1}
+                removeOnKnown={removeOnKnown}
+                removeOnUnknown={removeOnUnknown}
                 selected={selected.has(item.id)}
                 selecting={selecting}
                 onToggle={toggle}
             />
         ),
-        [selected, selecting, toggle]
+        [selected, selecting, toggle, markMastered, resetToBox1, removeOnKnown, removeOnUnknown]
     );
 
     const onSelectTab = useCallback(
