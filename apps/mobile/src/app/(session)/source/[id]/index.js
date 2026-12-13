@@ -2,33 +2,29 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Animated, Pressable, RefreshControl, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Image } from 'expo-image';
 import { resolveAvatarUrl } from '@/lib/avatar';
-import Text from '@/components/AppText';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import SourceFilterSheet, { STATUS_OPTIONS, LEVEL_OPTIONS } from '@/components/SourceFilterSheet';
-import { useCatalog } from '@/context/CatalogContext';
-import { useProgress } from '@/context/ProgressContext';
-import { useSettings } from '@/context/SettingsContext';
+import Text from '@/components/AppText';
+import Button from '@/components/Button';
+import FloatingBar, { useFloatingBarSpace } from '@/components/FloatingBar';
+import ProgressBar from '@/components/ProgressBar';
+import Notification from '@/components/Notification';
+import ConfirmDialog from '@/components/ConfirmDialog';
 import useCollapsingHeader from '@/hooks/useCollapsingHeader';
 import useSelection from '@/hooks/useSelection';
 import useSourceWords from '@/hooks/useSourceWords';
 import ScreenHeader from '@/components/ScreenHeader';
 import SelectionBar from '@/components/SelectionBar';
 import DeckSizeMenu from '@/components/DeckSizeMenu';
-import Button from '@/components/Button';
-import FloatingBar, { useFloatingBarSpace } from '@/components/FloatingBar';
-import ProgressBar from '@/components/ProgressBar';
-import Notification from '@/components/Notification';
-import ConfirmDialog from '@/components/ConfirmDialog';
+import SourceFilterSheet, { STATUS_OPTIONS, LEVEL_OPTIONS } from '@/components/SourceFilterSheet';
+import { useCatalog } from '@/context/CatalogContext';
+import { useProgress } from '@/context/ProgressContext';
+import { useSettings } from '@/context/SettingsContext';
 import CollapsingHeader from '@/components/CollapsingHeader';
 import MediaRow from '@/components/media/MediaRow';
 import WordRow from '@/components/WordRow';
 import { colors } from '@/theme';
 import { Ionicons } from '@expo/vector-icons';
 
-const TABS = [
-    { key: 'words', label: 'واژه‌ها' },
-    { key: 'videos', label: 'مدیا' },
-];
 const DEFAULT_STATUSES = ['new', 'due', 'later'];
 const statusKeyOf = (s) => s.kind === 'new' ? 'new' : s.kind === 'due' || s.kind === 'overdue' ? 'due' : s.kind === 'later' ? 'later' : 'mastered';
 const toggleIn = (set, key) => {
@@ -56,7 +52,7 @@ export default function SourceScreen() {
     const [successMessage, setSuccessMessage] = useState('');
     const [confirmKnown, setConfirmKnown] = useState(false);
 
-    const header = useCollapsingHeader(TABS.length);
+    const header = useCollapsingHeader(2);
     const sel = useSelection();
     const { items: sourceItems, byId, dueCount, learnableCount } = useSourceWords(words, progress, level);
     const items = useMemo(() => [...sourceItems].sort((a, b) => Number(a.id) - Number(b.id)), [sourceItems]);
@@ -102,6 +98,10 @@ export default function SourceScreen() {
 
     // مدیاها از نسخه محلی منبع می‌آیند (آفلاین)
     const mediaItems = useMemo(() => getMediaOfSource(sourceId), [getMediaOfSource, sourceId]);
+    const tabs = useMemo(() => [
+        { key: 'words', label: 'واژه‌ها', count: filteredItems.length },
+        { key: 'videos', label: 'مدیا', count: mediaItems.length },
+    ], [filteredItems.length, mediaItems.length]);
 
     // دریافت اطلاعات منبع (فقط وقتی هنوز دریافت نشده)
     const [dl, setDl] = useState({ busy: false, progress: 0 });
@@ -327,7 +327,7 @@ export default function SourceScreen() {
                 header={header}
                 title={source.title}
                 imageUrl={source.imageUrl}
-                tabs={TABS}
+                tabs={tabs}
                 tab={tab}
                 onSelectTab={onSelectTab}
                 onBack={onBack}

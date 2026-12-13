@@ -66,7 +66,14 @@ const CollapsingHeader = React.memo(
                                 accessibilityRole="tab"
                                 accessibilityState={{selected: i === tab}}
                             >
-                                <Text style={[styles.tabText, i === tab && styles.tabTextOn]}>{t.label}</Text>
+                                <View style={styles.tabContent}>
+                                    <Text style={[styles.tabText, i === tab && styles.tabTextOn]}>{t.label}</Text>
+                                    {t.count ? (
+                                        <View style={[styles.tabBadge, i === tab && styles.tabBadgeOn]}>
+                                            <Text style={[styles.tabBadgeText, i === tab && styles.tabBadgeTextOn]}>{t.count}</Text>
+                                        </View>
+                                    ) : null}
+                                </View>
                             </Pressable>
                         ))}
                     </View>
@@ -150,8 +157,13 @@ const styles = StyleSheet.create({
     tabs: {position: 'absolute', top: 0, left: 0, right: 0, height: TABS_H},
     tabsRow: {flex: 1, flexDirection: 'row'},
     tabBtn: {flex: 1, alignItems: 'center', justifyContent: 'center'},
+    tabContent: {flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7},
     tabText: {fontSize: 15, fontWeight: '600', color: colors.sub},
     tabTextOn: {color: colors.primary, fontWeight: '800'},
+    tabBadge: {minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.border ?? '#E8EAF0'},
+    tabBadgeOn: {backgroundColor: colors.primarySoft},
+    tabBadgeText: {fontSize: 11, lineHeight: 15, fontWeight: '700', color: colors.sub, fontVariant: ['tabular-nums']},
+    tabBadgeTextOn: {color: colors.primary},
     indicator: {position: 'absolute', left: 0, bottom: 0, height: 3, backgroundColor: colors.primary},
     shadow: {position: 'absolute', left: 0, right: 0, bottom: -SHADOW_H, height: SHADOW_H},
 });
