@@ -13,7 +13,7 @@ export type PhraseInput = {
     startMs: number
     endMs: number
     isInstruction: boolean
-    sentences: { en: string; fa: string }[]
+    sentences: { en: string; fa: string; isFeatured: boolean }[]
 }
 export type PhraseActionResult = { ok: true; id?: number } | { ok: false; error: string }
 
@@ -31,7 +31,7 @@ function validInput(input: PhraseInput) {
         Number.isFinite(input.endMs) && input.endMs > input.startMs &&
         typeof input.isInstruction === "boolean" &&
         Array.isArray(input.sentences) && input.sentences.length > 0 &&
-        input.sentences.every((line) => typeof line.en === "string" && typeof line.fa === "string")
+        input.sentences.every((line) => typeof line.en === "string" && typeof line.fa === "string" && typeof line.isFeatured === "boolean")
     // && input.sentences.some((line) => line.en.trim() || line.fa.trim())
 }
 
@@ -42,6 +42,7 @@ function contentOf(sentences: PhraseInput["sentences"]) {
             text: line.en,
             translations: { fa: line.fa },
             position: index,
+            isFeatured: line.isFeatured,
         })),
     }
 }
@@ -206,6 +207,7 @@ export async function importPhrases(mediaId: number, rows: ImportPhraseRowInput[
             sentences: (p.content as ReturnType<typeof contentOf>).sentences.map((s) => ({
                 en: s.text,
                 fa: s.translations.fa,
+                isFeatured: s.isFeatured,
             })),
         }))
         revalidatePath(`/media/${mediaId}/sentences`)

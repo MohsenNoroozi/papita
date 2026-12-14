@@ -12,7 +12,7 @@ type PhraseRecord = {
     is_instruction: boolean
     content: {
         version?: number
-        sentences?: { id?: string; position?: number; text?: string; translations?: { fa?: string } }[]
+        sentences?: { id?: string; position?: number; text?: string; isFeatured?: boolean; translations?: { fa?: string } }[]
     } | null
 }
 
@@ -52,7 +52,7 @@ export default async function MediaSentencesPage({ params }: { params: Promise<{
         sentences: (phrase.content?.sentences ?? [])
             .slice()
             .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
-            .map((sentence) => ({ en: sentence.text ?? "", fa: sentence.translations?.fa ?? "" })),
+            .map((sentence) => ({ en: sentence.text ?? "", fa: sentence.translations?.fa ?? "", isFeatured: sentence.isFeatured ?? false })),
     }))
 
     return (

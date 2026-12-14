@@ -12,7 +12,7 @@ export type ImportedPhrase = {
     id: number
     startMs: number
     endMs: number
-    sentences: { en: string; fa: string }[]
+    sentences: { en: string; fa: string; isFeatured: boolean }[]
 }
 
 export type ImportPhrasesReport = {

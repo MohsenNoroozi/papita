@@ -29,7 +29,7 @@ import {MediaUploadBox} from "@/components/media/media-upload-box"
 import type {MediaType} from "@/lib/media"
 import type {ImportedPhrase} from "@/lib/import-phrases"
 
-type Sentence = { en: string; fa: string }
+type Sentence = { en: string; fa: string; isFeatured: boolean }
 type Phrase = { id: number; startMs: number; endMs: number; isInstruction: boolean; sentences: Sentence[] }
 type Draft = PhraseInput
 
@@ -82,7 +82,7 @@ function draftOf(phrase: Phrase): Draft {
         startMs: phrase.startMs,
         endMs: phrase.endMs,
         isInstruction: phrase.isInstruction,
-        sentences: phrase.sentences.length ? phrase.sentences.map((line) => ({...line})) : [{en: "", fa: ""}]
+        sentences: phrase.sentences.length ? phrase.sentences.map((line) => ({...line})) : [{en: "", fa: "", isFeatured: false}]
     }
 }
 
@@ -476,7 +476,7 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
                 return
             }
             const temporaryId = temporaryIdRef.current--
-            const phrase: Phrase = {id: temporaryId, startMs, endMs, isInstruction: false, sentences: [{en: "", fa: ""}]}
+            const phrase: Phrase = {id: temporaryId, startMs, endMs, isInstruction: false, sentences: [{en: "", fa: "", isFeatured: false}]}
             setPhrases([phrase])
             selectPhrase(phrase)
             await persist(temporaryId, draftOf(phrase), true)
@@ -509,7 +509,7 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
         }
 
         const temporaryId = temporaryIdRef.current--
-        const phrase: Phrase = {id: temporaryId, startMs, endMs, isInstruction: false, sentences: [{en: "", fa: ""}]}
+        const phrase: Phrase = {id: temporaryId, startMs, endMs, isInstruction: false, sentences: [{en: "", fa: "", isFeatured: false}]}
         setPhrases((current) => [...current, phrase].sort((a, b) => a.startMs - b.startMs || a.id - b.id))
         selectPhrase(phrase)
         await persist(temporaryId, draftOf(phrase), true)
@@ -732,7 +732,7 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
                                         disabled={!activeDraft}
                                         onChange={(event) => updateDraft({...draftRef.current!, isInstruction: event.target.checked})}
                                     />
-                                    عبارت آموزشی است
+                                    عبارت توضیحی است
                                 </label>
                                 {activeDraft?.sentences.map((line, index) =>
                                     <div key={index} className="flex items-start gap-2" dir="ltr">
@@ -759,6 +759,15 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
                                                 updateDraft({...draftRef.current!, sentences})
                                             }}
                                         />
+                                        <label className="flex shrink-0 items-center gap-1 pt-2 text-xs" dir="rtl">
+                                            <input type="checkbox" checked={line.isFeatured} aria-label={`ویژه کردن جمله ${index + 1}`}
+                                                   onChange={(event) => {
+                                                       const sentences = [...(draftRef.current?.sentences ?? [])];
+                                                       sentences[index] = {...sentences[index], isFeatured: event.target.checked};
+                                                       updateDraft({...draftRef.current!, sentences})
+                                                   }} />
+                                            ویژه
+                                        </label>
                                         <Button
                                             type="button" variant="ghost" size="icon-sm" className="mt-1" aria-label="حذف جفت جمله"
                                             disabled={activeDraft.sentences.length <= 1}
@@ -773,7 +782,7 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
                                     type="button" variant="outline" size="sm"
                                     onClick={() => updateDraft({
                                         ...draftRef.current!,
-                                        sentences: [...draftRef.current!.sentences, {en: "", fa: ""}]
+                                        sentences: [...draftRef.current!.sentences, {en: "", fa: "", isFeatured: false}]
                                     })}
                                 >
                                     <HugeiconsIcon icon={Add01Icon} size={16}/> افزودن جمله
