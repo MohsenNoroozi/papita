@@ -341,7 +341,7 @@ export default function SourceScreen() {
                 <SelectionBar
                     count={sel.count}
                     bottom={barSpace + 52}
-                    onSelectAll={() => selectAll(items.map((r) => r.id))}
+                    onSelectAll={() => selectAll(filteredItems.map((r) => r.id))}
                     onClear={clearSelection}
                 />
             )}
