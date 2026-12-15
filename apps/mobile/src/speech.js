@@ -9,10 +9,14 @@ export const AUTO_PLAY_ON_QUIZ = true;
 export const AUTO_PLAY_ON_REVIEW = false;
 export const AUTO_PLAY_ON_LEARN = true;
 
-export function speak(text, { rate = DEFAULT_RATE } = {}) {
-    if (!text) return;
+// onEnd: وقتی پخش تمام شد، قطع شد (مثلاً با speak/stopSpeaking بعدی) یا خطا داد
+export function speak(text, { rate = DEFAULT_RATE, onEnd } = {}) {
+    if (!text) {
+        onEnd?.();
+        return;
+    }
     Speech.stop(); // جلوگیری از هم‌پوشانی صداها
-    Speech.speak(text, { language: LANGUAGE, rate });
+    Speech.speak(text, { language: LANGUAGE, rate, onDone: onEnd, onStopped: onEnd, onError: onEnd });
 }
 
 export function stopSpeaking() {

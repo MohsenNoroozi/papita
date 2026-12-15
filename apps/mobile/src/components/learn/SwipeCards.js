@@ -11,20 +11,21 @@ const FLICK_VELOCITY = 0.3;
 
 /**
  * کارتِ قابل‌کشیدن با نوار نقطه‌ای بالا.
+ * nextDir: جهت کشیدن برای «بعدی» (۱ = راست، -۱ = چپ؛ پیش‌فرض راست)
  * count / index: تعداد صفحه‌ها (کارت‌ها + صفحه پایانی) و صفحه فعلی (کنترل‌شده توسط والد)
  * dotCount: تعداد نقطه‌های نوار بالا (پیش‌فرض = count). صفحه پایانی نقطه ندارد.
  * onChange(i): هنگام رفتن به کارت دیگر (وسط انیمیشن) صدا زده می‌شود
  * ref.goTo(i): رفتن برنامه‌ای به یک کارت (با انیمیشن)
  * children: محتوای کارت فعلی
  */
-const SwipeCards = forwardRef(function SwipeCards({ count, dotCount, index, onChange, children, style }, ref) {
+const SwipeCards = forwardRef(function SwipeCards({ count, dotCount, index, onChange, children, style, nextDir = NEXT_DIR }, ref) {
     const { width } = useWindowDimensions();
     const x = useRef(new Animated.Value(0)).current;
     const busy = useRef(false);
 
     // آخرین propها برای PanResponder و ref (که فقط یک‌بار ساخته می‌شوند)
     const latest = useRef({});
-    latest.current = { count, index, onChange, width };
+    latest.current = { count, index, onChange, width, nextDir };
 
     const dots = dotCount ?? count;
 
@@ -52,12 +53,13 @@ const SwipeCards = forwardRef(function SwipeCards({ count, dotCount, index, onCh
     const goTo = (i) => {
         const { count: c, index: cur } = latest.current;
         if (i === cur || i < 0 || i >= c) return;
-        animateTo(i, i > cur ? NEXT_DIR : -NEXT_DIR);
+        const nd = latest.current.nextDir;
+        animateTo(i, i > cur ? nd : -nd);
     };
 
     const swipe = (dir) => {
-        const { count: c, index: cur } = latest.current;
-        const next = cur + (dir === NEXT_DIR ? 1 : -1);
+        const { count: c, index: cur, nextDir: nd } = latest.current;
+        const next = cur + (dir === nd ? 1 : -1);
         if (next < 0 || next >= c) return springBack();
         animateTo(next, dir);
     };

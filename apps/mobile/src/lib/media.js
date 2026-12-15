@@ -21,6 +21,10 @@ export function toPhrase(row) {
         startMs: row.start_ms,
         endMs: row.end_ms,
         isInstruction: row.is_instruction,
+        // isFeatured is stored on each sentence in content.sentences, not on the
+        // phrase content object. Keep the sentence metadata for quiz selection.
+        sentences,
+        isFeatured: sentences.some((sentence) => sentence.isFeatured === true),
         en: sentences.map((s) => s.text).filter(Boolean).join(' '),
         fa: sentences.map((s) => s.translations?.fa).filter(Boolean).join(' '),
     };

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Animated, FlatList, PanResponder, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Text from '@/components/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
 import { useSettings } from '@/context/SettingsContext';
@@ -16,6 +16,7 @@ import MediaPlayerView from '@/components/media/MediaPlayerView';
 import MediaControls from '@/components/media/MediaControls';
 import MediaSettingsPopup from '@/components/media/MediaSettingsPopup';
 import PhraseItem from '@/components/media/PhraseItem';
+import FloatingBar from '@/components/FloatingBar';
 
 const keyExtractor = (p) => String(p.id);
 const NO_PHRASES = []; // ثابت: تا قبل از بارگذاری، هر رندر آرایه جدید نسازد
@@ -28,10 +29,22 @@ const VIEWABILITY = { itemVisiblePercentThreshold: 80 };
 // مسیر: /(session)/media?id=<media id>
 export default function MediaScreen() {
     const { id } = useLocalSearchParams();
+    const router = useRouter();
     const { width, height } = useWindowDimensions();
     const videoPlayerH = Math.round(Math.min((width * 9) / 16, height * 0.32));
     const { status, media, phrases, url, thumb, progress, refreshing, refresh, reload } = useMediaData(Number(id));
     const isVideo = media?.type === 'video';
+    const mediaId = Array.isArray(id) ? id[0] : id;
+    const mediaBarItems = React.useMemo(() => [
+        { key: 'phrases', icon: 'chatbubbles-outline', label: 'عبارات', disabled: true },
+        { key: 'dictation', icon: 'create-outline', label: 'دیکته', disabled: true },
+        { key: 'review', icon: 'repeat-outline', label: 'مرور', disabled: true },
+        {
+            key: 'quiz', icon: 'extension-puzzle-outline', label: 'آزمون', filled: true,
+            disabled: !mediaId || status !== 'ok',
+            onPress: () => router.push({ pathname: '/(session)/media-quiz', params: { id: mediaId } }),
+        },
+    ], [mediaId, phrases, router, status]);
     const playerH = isVideo ? videoPlayerH : Math.round(videoPlayerH / 2);
     const settings = useSettings();
     const {
@@ -168,7 +181,7 @@ export default function MediaScreen() {
     // ---------- حالت‌های بارگذاری / خطا ----------
     if (status !== 'ok') {
         return (
-            <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+                <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
                 <ScreenHeader title={media?.title ?? 'مدیا'} />
                 <View style={styles.center}>
                     {status === 'loading'
@@ -197,7 +210,7 @@ export default function MediaScreen() {
     }
 
     return (
-        <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+        <SafeAreaView style={styles.screen} edges={['top']}>
             <View style={styles.flex} {...pull.panHandlers}>
                 <ScreenHeader title={media.title} />
 
@@ -260,9 +273,13 @@ export default function MediaScreen() {
                     />
 
                     {mediaAutoScroll && autoPaused && !currentVisible && (
-                        <Pressable onPress={backToCurrent} style={styles.backBtn} accessibilityLabel="بازگشت به جمله فعلی">
-                            <Ionicons name="locate" size={16} color="#fff" />
-                            <Text style={styles.backText}>جمله فعلی</Text>
+                        <Pressable
+                            onPress={backToCurrent}
+                            style={styles.backBtn}
+                            accessibilityRole="button"
+                            accessibilityLabel="بازگشت به جمله فعلی"
+                        >
+                            <Ionicons name="locate" size={22} color="#fff" />
                         </Pressable>
                     )}
                 </View>
@@ -274,6 +291,8 @@ export default function MediaScreen() {
                     onChange={updateSettings}
                     onClose={() => setSettingsOpen(false)}
                 />
+
+                <FloatingBar safeBottom items={mediaBarItems} />
 
                 {/* تنها نشانه لودینگ صفحه: از بالای صفحه پایین می‌آید و تا پایان دانلود می‌ماند */}
                 <Animated.View
@@ -330,18 +349,19 @@ const styles = StyleSheet.create({
         backgroundColor: 'transparent',
         paddingBottom: 0,
     },
-    list: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 64 },
+    list: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 120
+
+    },
     sep: { height: 8 },
     backBtn: {
         position: 'absolute',
-        bottom: 12,
-        alignSelf: 'center',
-        flexDirection: 'row',
+        left: 20,
+        bottom: 120,
+        width: 44,
+        height: 44,
         alignItems: 'center',
-        gap: 6,
-        paddingVertical: 8,
-        paddingHorizontal: 14,
-        borderRadius: 20,
+        justifyContent: 'center',
+        borderRadius: 22,
         backgroundColor: colors.primary,
         elevation: 6,
         shadowColor: '#000',
