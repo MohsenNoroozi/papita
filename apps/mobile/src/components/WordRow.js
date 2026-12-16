@@ -1,7 +1,7 @@
 import React, {useCallback, useRef, useState} from 'react';
 import {
-    Animated, Easing, LayoutAnimation, PanResponder, Platform, Pressable,
-    StyleSheet, UIManager, useWindowDimensions, View,
+    Animated, Easing, LayoutAnimation, PanResponder, Pressable,
+    StyleSheet, useWindowDimensions, View,
 } from 'react-native';
 import Text from '@/components/AppText';
 import {Ionicons} from '@expo/vector-icons';
@@ -9,10 +9,6 @@ import {colors} from '@/theme';
 import BoxStars from './BoxStars';
 import DueBadge from './DueBadge';
 import SpeakButton from './SpeakButton';
-
-if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
-    UIManager.setLayoutAnimationEnabledExperimental(true);
-}
 
 const EXIT_MS = 150;
 const THRESHOLD = 0.45; // نسبت کشیدن به maxShift برای ثبت عمل

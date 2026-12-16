@@ -1,16 +1,15 @@
 import React from 'react';
 import {Animated, Pressable, StyleSheet, View} from 'react-native';
 import Text from '@/components/AppText';
-import {LinearGradient} from 'expo-linear-gradient';
 import {Image} from 'expo-image';
 import {resolveAvatarUrl} from "@/lib/avatar";
 import {Ionicons} from '@expo/vector-icons';
 import {colors} from '@/theme';
+import FloatingTabs from '@/components/FloatingTabs';
 import {
     BACK_W,
     HEADER_H,
     SHADOW_H,
-    TABS_H,
     TITLE_SCALE,
 } from '@/hooks/useCollapsingHeader';
 
@@ -20,7 +19,7 @@ const WHITE = '#FFFFFF';
 
 const CollapsingHeader = React.memo(
     function CollapsingHeader({header, title, imageUrl, tabs, tab, onSelectTab, onBack}) {
-        const {insets, width, tabW, titleH} = header;
+        const {insets, width, titleH} = header;
         return (
             <>
                 {/* پس‌زمینه: کانتینر سفید و مات است و از پایین برش می‌خورد؛ فقط تصویر با اسکرول در سفید محو می‌شود */}
@@ -47,43 +46,21 @@ const CollapsingHeader = React.memo(
                         </Animated.View>
                     </Animated.View>
 
-                    {/* گرادینت: بالا شفاف، پایین سفید مات؛ با اسکرول محو نمی‌شود تا لبه پایین همیشه سفید باشد */}
-                    <LinearGradient
-                        colors={['rgba(255,255,255,0)', 'rgba(255,255,255,1)']}
-                        locations={[0.5, 0.9]}
-                        style={StyleSheet.absoluteFill}
-                    />
+                     {/*گرادینت: بالا شفاف، پایین سفید مات؛ با اسکرول محو نمی‌شود تا لبه پایین همیشه سفید باشد */}
+                    {/*<LinearGradient*/}
+                    {/*    colors={['rgba(255,255,255,0)', 'rgba(255,255,255,1)']}*/}
+                    {/*    locations={[0.5, 0.9]}*/}
+                    {/*    style={StyleSheet.absoluteFill}*/}
+                    {/*/>*/}
                 </Animated.View>
 
                 {/* تب‌ها: هم‌شیب اسکرول بالا می‌آیند و زیر هدر می‌ایستند */}
                 <Animated.View style={[styles.tabs, {transform: [{translateY: header.tabsY}]}]}>
-                    <View style={styles.tabsRow}>
-                        {tabs.map((t, i) => (
-                            <Pressable
-                                key={t.key}
-                                onPress={() => onSelectTab(i)}
-                                style={styles.tabBtn}
-                                accessibilityRole="tab"
-                                accessibilityState={{selected: i === tab}}
-                            >
-                                <View style={styles.tabContent}>
-                                    <Text style={[styles.tabText, i === tab && styles.tabTextOn]}>{t.label}</Text>
-                                    {t.count ? (
-                                        <View style={[styles.tabBadge, i === tab && styles.tabBadgeOn]}>
-                                            <Text style={[styles.tabBadgeText, i === tab && styles.tabBadgeTextOn]}>{t.count}</Text>
-                                        </View>
-                                    ) : null}
-                                </View>
-                            </Pressable>
-                        ))}
-                    </View>
-                    <Animated.View
-                        style={[styles.indicator, {width: tabW, transform: [{translateX: header.indicatorX}]}]}
-                    />
+                    <FloatingTabs tabs={tabs} value={tab} onChange={onSelectTab} fullWidth/>
                     {/* سایه ۴ پیکسلی زیر تب‌ها */}
-                    <Animated.View pointerEvents="none" style={[styles.shadow, {opacity: header.shadowOpacity}]}>
-                        <LinearGradient colors={['rgba(17,24,39,0.14)', 'rgba(17,24,39,0)']} style={StyleSheet.absoluteFill}/>
-                    </Animated.View>
+                    {/*<Animated.View pointerEvents="none" style={[styles.shadow, {opacity: header.shadowOpacity}]}>*/}
+                    {/*    <LinearGradient colors={['rgba(17,24,39,0.14)', 'rgba(17,24,39,0)']} style={StyleSheet.absoluteFill}/>*/}
+                    {/*</Animated.View>*/}
                 </Animated.View>
 
                 {/* عنوان: پایین فضای خالی سمت راست؛ با اسکرول بالا و به چپ می‌آید و کنار back می‌ایستد */}
@@ -138,12 +115,15 @@ const styles = StyleSheet.create({
     title: {
         position: 'absolute',
         top: 0,
-        left: 20,
+        left: 0,
         justifyContent: 'center',
-        alignItems: 'flex-end',
+        alignItems: 'flex-start',
         transformOrigin: 'right center',
         color: 'rgba(17,24,39,0.03)',
-
+        backgroundColor: colors.card,
+        borderTopRightRadius: 16,
+        borderBottomRightRadius: 16,
+        paddingHorizontal: 16
     },
     titleText: {
         fontSize: 20,
@@ -154,7 +134,7 @@ const styles = StyleSheet.create({
         textShadowOffset: { width: 0, height: 0 },
         textShadowRadius: 1,
     },
-    tabs: {position: 'absolute', top: 0, left: 0, right: 0, height: TABS_H},
+    tabs: {position: 'absolute', top: 4, left: 0, right: 0},
     tabsRow: {flex: 1, flexDirection: 'row'},
     tabBtn: {flex: 1, alignItems: 'center', justifyContent: 'center'},
     tabContent: {flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7},

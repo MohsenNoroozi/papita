@@ -11,7 +11,7 @@ const PAD = 4;
  * tabs: [{ key, label, icon }] — تب اول سمت راست است (راست‌به‌چپ)
  * کانتینر عمداً direction: 'ltr' دارد تا ترجمه افقی نشانگر با چیدمان یکی باشد.
  */
-export default function QuizTabs({ tabs, value, onChange }) {
+export default function FloatingTabs({ tabs, value, onChange, fullWidth }) {
     const [width, setWidth] = useState(0);
     const last = tabs.length - 1;
     const slot = useRef(new Animated.Value(last - value)).current; // جایگاه دیداری از چپ
@@ -29,7 +29,7 @@ export default function QuizTabs({ tabs, value, onChange }) {
     const tabWidth = width > 0 ? (width - PAD * 2) / tabs.length : 0;
 
     return (
-        <View style={styles.track} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+        <View style={[styles.track, fullWidth && styles.trackFull]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
             {tabWidth > 0 && (
                 <Animated.View
                     pointerEvents="none"
@@ -49,7 +49,14 @@ export default function QuizTabs({ tabs, value, onChange }) {
                             accessibilityRole="tab"
                             accessibilityState={{ selected: on }}
                         >
-                            <Ionicons name={t.icon} size={18} color={on ? colors.primary : colors.sub} />
+                            {t.count != null ? (
+                                <View style={[styles.badge, on && styles.badgeOn]}>
+                                    <Text style={[styles.badgeText, on && styles.badgeTextOn]}>{t.count}</Text>
+                                </View>
+                            ) : (
+                                <Ionicons name={t.icon} size={18} color={on ? colors.card : colors.sub} />
+                            )}
+
                             <Text style={[styles.label, on && styles.labelOn]} numberOfLines={1}>
                                 {t.label}
                             </Text>
@@ -66,17 +73,17 @@ const styles = StyleSheet.create({
         direction: 'ltr',
         marginHorizontal: 20,
         marginTop: 4,
-        padding: PAD,
-        borderRadius: 18,
-        backgroundColor: colors.border,
+        paddingVertical: 4,
+        borderRadius: 16,
+        backgroundColor: colors.card,
     },
     indicator: {
         position: 'absolute',
-        top: PAD,
-        bottom: PAD,
+        top: 4,
+        bottom: 4,
         left: PAD,
         borderRadius: 14,
-        backgroundColor: colors.card,
+        backgroundColor: colors.primary,
         elevation: 2,
         shadowColor: '#000',
         shadowOpacity: 0.1,
@@ -92,5 +99,18 @@ const styles = StyleSheet.create({
         gap: 6,
     },
     label: { fontSize: 14, fontWeight: '700', color: colors.sub },
-    labelOn: { color: colors.primary },
+    labelOn: { color: colors.card },
+    trackFull: { marginHorizontal: 16, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
+    badge: {
+        minWidth: 22,
+        height: 22,
+        paddingHorizontal: 6,
+        borderRadius: 11,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: colors.bg,
+    },
+    badgeOn: { backgroundColor: colors.primarySoft },
+    badgeText: { fontSize: 11, lineHeight: 15, fontWeight: '700', color: colors.sub, fontVariant: ['tabular-nums'] },
+    badgeTextOn: { color: colors.primary },
 });

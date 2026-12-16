@@ -101,8 +101,8 @@ export default function SourceScreen() {
     // مدیاها از نسخه محلی منبع می‌آیند (آفلاین)
     const mediaItems = useMemo(() => getMediaOfSource(sourceId), [getMediaOfSource, sourceId]);
     const tabs = useMemo(() => [
-        { key: 'words', label: 'واژه‌ها', count: filteredItems.length },
         { key: 'videos', label: 'مدیا', count: mediaItems.length },
+        { key: 'words', label: 'واژه‌ها', count: filteredItems.length },
     ], [filteredItems.length, mediaItems.length]);
 
     // دریافت اطلاعات منبع (فقط وقتی هنوز دریافت نشده)
@@ -274,7 +274,7 @@ export default function SourceScreen() {
         setSuccessMessage(`${ids.length} کلمه به فهرست واژه‌های یادگرفته‌شده منتقل شد`);
     };
 
-    const isWordsTab = tab === 0;
+    const isWordsTab = tab === 1;
 
     return (
         <View style={styles.screen}>

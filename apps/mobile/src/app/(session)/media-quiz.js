@@ -7,7 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Text from '@/components/AppText';
 import Button from '@/components/Button';
 import ScreenHeader from '@/components/ScreenHeader';
-import QuizTabs from '@/components/mediaQuiz/QuizTabs';
+import FloatingTabs from '@/components/FloatingTabs';
 import SentenceListeningModule from '@/components/mediaQuiz/SentenceListeningModule';
 import SentenceSpeakingModule from '@/components/mediaQuiz/SentenceSpeakingModule';
 import useFeaturedSentences from '@/hooks/useFeaturedSentences';
@@ -60,7 +60,7 @@ export default function MediaQuizScreen() {
     return (
         <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
             <ScreenHeader title="آزمون مدیا" />
-            <QuizTabs tabs={TABS} value={tab} onChange={setTab} />
+            <FloatingTabs tabs={TABS} value={tab} onChange={setTab} />
             <View style={styles.body}>
                 {body ? (
                     <View style={styles.center}>{body}</View>

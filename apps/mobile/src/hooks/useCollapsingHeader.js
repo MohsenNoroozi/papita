@@ -3,7 +3,7 @@ import {Animated, useWindowDimensions} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 export const HEADER_H = 56;
-export const TABS_H = 40;
+export const TABS_H = 56;
 export const SHADOW_H = 4;
 export const TITLE_SCALE = 1.45;
 export const BACK_RIGHT = 16; // فاصله دکمه back از لبه راست
@@ -22,7 +22,7 @@ export default function useCollapsingHeader(tabCount) {
     const insets = useSafeAreaInsets();
     const {width, height} = useWindowDimensions();
     const scrollY = useRef(new Animated.Value(0)).current;
-    const tabIndex = useRef(new Animated.Value(0)).current;
+    const tabIndex = useRef(new Animated.Value(1)).current;
 
     const onScroll = useMemo(
         () => Animated.event([{nativeEvent: {contentOffset: {y: scrollY}}}], {useNativeDriver: true}),
