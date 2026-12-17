@@ -1,5 +1,6 @@
 import React, { memo, useCallback, useMemo, useRef, useState } from 'react';
-import { Animated, PanResponder, StyleSheet, View } from 'react-native';
+import { Animated, PanResponder, Pressable, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import Text from '@/components/AppText';
 import { colors } from '@/theme';
 
@@ -130,6 +131,7 @@ export default function WordSorter({ tokens, placed, onPlacedChange, onGrab, dis
 
     const [ghost, setGhost] = useState(null); // { token, w, h }
     const [hover, setHover] = useState(false);
+    const clearProgress = useRef(new Animated.Value(0)).current;
 
     const latest = useRef({});
     latest.current = { placed, onPlacedChange };
@@ -140,6 +142,22 @@ export default function WordSorter({ tokens, placed, onPlacedChange, onGrab, dis
         const used = new Set(placed);
         return tokens.filter((t) => !used.has(t.id));
     }, [tokens, placed]);
+
+    React.useEffect(() => {
+        Animated.timing(clearProgress, {
+            toValue: placed.length > 0 ? 1 : 0,
+            duration: 180,
+            useNativeDriver: true,
+        }).start();
+    }, [clearProgress, placed.length]);
+
+    const clearButtonStyle = {
+        opacity: clearProgress,
+        transform: [
+            { scale: clearProgress.interpolate({ inputRange: [0, 1], outputRange: [0.75, 1] }) },
+            { translateY: clearProgress.interpolate({ inputRange: [0, 1], outputRange: [-4, 0] }) },
+        ],
+    };
 
     const onChipLayout = useCallback((id, layout) => rects.current.set(id, layout), []);
 
@@ -219,9 +237,22 @@ export default function WordSorter({ tokens, placed, onPlacedChange, onGrab, dis
                     status === 'wrong' && styles.zoneDanger,
                 ]}
             >
+                <Animated.View
+                    pointerEvents={placed.length > 0 ? 'auto' : 'none'}
+                    style={[styles.clearButtonWrap, clearButtonStyle]}
+                >
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="پاک کردن کلمه‌های چیده‌شده"
+                        onPress={() => onPlacedChange([])}
+                        style={({ pressed }) => [styles.clearButton, pressed && styles.clearButtonPressed]}
+                    >
+                        <Ionicons name="close" size={18} color={colors.sub} />
+                    </Pressable>
+                </Animated.View>
                 {answerTokens.length === 0 && (
                     <View style={styles.placeholderWrap} pointerEvents="none">
-                        <Text style={styles.placeholder}>کلمه‌ها را اینجا بکش و بچین</Text>
+                        <Text style={styles.placeholder}>کلمه‌ها را انتخاب کن و اینجا بچین</Text>
                     </View>
                 )}
                 {answerTokens.map((t) => (
@@ -252,9 +283,9 @@ export default function WordSorter({ tokens, placed, onPlacedChange, onGrab, dis
 }
 
 const styles = StyleSheet.create({
-    // direction: ltr → چیدمان و مختصات کلمه‌های انگلیسی مستقل از RTL اپ است
-    root: { direction: 'ltr', gap: 14 },
+    root: { direction: 'ltr', gap: 12 },
     zone: {
+        position: 'relative',
         minHeight: CHIP_HEIGHT * 2 + 32,
         flexDirection: 'row',
         flexWrap: 'wrap',
@@ -269,14 +300,26 @@ const styles = StyleSheet.create({
     zoneHover: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
     zoneSuccess: { borderStyle: 'solid', borderColor: colors.success, backgroundColor: colors.successSoft },
     zoneDanger: { borderStyle: 'solid', borderColor: colors.danger, backgroundColor: colors.dangerSoft },
-    placeholderWrap: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
-    placeholder: { fontSize: 14, color: colors.sub },
+    placeholderWrap: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', width: '100%', height: CHIP_HEIGHT * 2 },
+    placeholder: { fontSize: 14, textAlign: 'center', color: colors.sub },
+    clearButtonWrap: { position: 'absolute', top: 6, right: 6, zIndex: 2, elevation: 2 },
+    clearButton: {
+        width: 32,
+        height: 32,
+        borderRadius: 16,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: colors.bg,
+        borderWidth: 1,
+        borderColor: colors.border,
+    },
+    clearButtonPressed: { opacity: 0.7, transform: [{ scale: 0.94 }] },
     bank: {
         minHeight: CHIP_HEIGHT + 24,
         flexDirection: 'row',
         flexWrap: 'wrap',
         justifyContent: 'center',
-        gap: 8,
+        gap: 4,
         padding: 12,
         borderRadius: 20,
         backgroundColor: colors.bg,
@@ -284,14 +327,14 @@ const styles = StyleSheet.create({
 
     chip: {
         height: CHIP_HEIGHT,
-        paddingHorizontal: 14,
+        paddingHorizontal: 12,
         borderRadius: 14,
         borderWidth: 1.5,
         alignItems: 'center',
         justifyContent: 'center',
     },
     chipHidden: { opacity: 0.2 },
-    chipText: { fontSize: 18, fontWeight: '700', writingDirection: 'ltr' },
+    chipText: { fontSize: 16, fontWeight: '700', writingDirection: 'ltr' },
 
     chip_bank: {
         backgroundColor: colors.card,

@@ -5,7 +5,7 @@ import RoundIconButton from '@/components/RoundIconButton';
 import SwipeCards from '@/components/learn/SwipeCards';
 import useSegmentPlayer from '@/hooks/useSegmentPlayer';
 import { shuffle } from '@/leitner';
-import { autoAdvanceDelay, normalizeWord, splitWords } from '@/lib/sentenceQuiz';
+import {autoAdvanceDelay, normalizeWord, ordinalFa, splitWords} from '@/lib/sentenceQuiz';
 import { colors } from '@/theme';
 import LockableScrollView from './LockableScrollView';
 import SegmentPlayButton from './SegmentPlayButton';
@@ -98,7 +98,7 @@ export default function SentenceListeningModule({ sentences }) {
 
     // هنگام درگ، اسکرول عمودی صفحه قفل می‌شود
     const handleGrab = useCallback((grabbed) => scrollRef.current?.setLocked(grabbed), []);
-    const toggleHint = useCallback(() => setHintVisible((v) => !v), []);
+    const toggleHint = useCallback(() => setHintVisible(v => !v), []);
 
     if (total === 0) return null;
 
@@ -113,27 +113,12 @@ export default function SentenceListeningModule({ sentences }) {
                 <SwipeCards ref={cards} count={total} dotCount={total} index={index} onChange={go} nextDir={1}>
                     <Text style={styles.question}>
                         {current.sentenceCount > 1 ? (
-                            <>عبارت را بشنو و کلمه‌های <Text style={styles.questionBold}>جمله {current.sentenceNumber === 2 ? 'دوم' : current.sentenceNumber === 1 ? 'اول' : `${current.sentenceNumber}م`}</Text> را مرتب کن</>
-                        ) : (<>جمله را بشنو و کلمه‌ها را مرتب کن</>)}
+                            <>
+                                <Text style={styles.questionBold}>جمله {ordinalFa(current.sentenceNumber)}ی</Text>
+                                <> را که می‌شنوی، اینجا بساز</>
+                            </>
+                        ) : (<>جمله‌ای را که می‌شنوی، اینجا بساز</>)}
                     </Text>
-
-                    <View style={styles.audioRow}>
-                        <SegmentPlayButton playing={playing} onPlay={handlePlay} onStop={stop} />
-                        <RoundIconButton
-                            icon={hintVisible ? 'eye-off-outline' : 'bulb-outline'}
-                            size={48}
-                            filled={hintVisible}
-                            disabled={status === 'correct'}
-                            onPress={toggleHint}
-                            accessibilityLabel="راهنما"
-                        />
-                    </View>
-
-                    {hintVisible && (
-                        <View style={styles.hintBox}>
-                            <Text style={styles.hintText}>{current.en}</Text>
-                        </View>
-                    )}
 
                     <WordSorter
                         key={current.id}
@@ -144,6 +129,25 @@ export default function SentenceListeningModule({ sentences }) {
                         disabled={status !== 'idle'}
                         status={status}
                     />
+
+                    {hintVisible && (
+                        <View style={styles.hintBox}>
+                            <Text style={styles.hintText}>{current.en}</Text>
+                        </View>
+                    )}
+
+                    <View style={styles.controls}>
+                        <RoundIconButton
+                            icon={hintVisible ? 'eye-off-outline' : 'bulb-outline'}
+                            size={52}
+                            filled={hintVisible}
+                            disabled={status === 'correct'}
+                            onPress={toggleHint}
+                            accessibilityLabel="راهنما"
+                        />
+                        <SegmentPlayButton playing={playing} onPlay={handlePlay} onStop={stop} size={84} />
+                        <View style={styles.controlSpacer} />
+                    </View>
 
                     <View style={styles.feedback}>
                         {status === 'correct' && (
@@ -162,11 +166,13 @@ const styles = StyleSheet.create({
     root: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 24 },
     question: { fontSize: 16, color: colors.sub, textAlign: 'center', marginTop: 4 },
     questionBold: { fontWeight: 'bold', color: colors.text },
-    audioRow: { direction: 'ltr', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 20, marginTop: 4 },
     audioCaption: { fontSize: 12, color: colors.sub, textAlign: 'center' },
-    hintBox: { backgroundColor: colors.primarySoft, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 16 },
-    hintText: { fontSize: 18, lineHeight: 28, fontWeight: '700', color: colors.primary, textAlign: 'center', writingDirection: 'ltr' },
+    hintBox: { backgroundColor: colors.primarySoft, borderRadius: 16, paddingVertical: 8, paddingHorizontal: 8 },
+    hintText: { fontSize: 14, lineHeight: 28, fontWeight: '700', color: colors.primary, textAlign: 'center', writingDirection: 'ltr' },
     feedback: { minHeight: 22, alignItems: 'center', justifyContent: 'center' },
     ok: { fontSize: 15, fontWeight: '700', color: colors.success, textAlign: 'center' },
     bad: { fontSize: 14, color: colors.danger, textAlign: 'center' },
+
+    controls: { direction: 'ltr', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8, paddingVertical: 16 },
+    controlSpacer: { width: 52 },
 });

@@ -1,7 +1,7 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Text from '@/components/AppText';
-import Button from '@/components/Button';
+// import Button from '@/components/Button';
 import RoundIconButton from '@/components/RoundIconButton';
 import SwipeCards from '@/components/learn/SwipeCards';
 import useSegmentPlayer from '@/hooks/useSegmentPlayer';
@@ -12,8 +12,6 @@ import {
     autoAdvanceDelay,
     evaluateSpeech,
     listenTimeoutFor,
-    speakingQuestion,
-    speakingQuestionParts,
     splitWords,
 } from '@/lib/sentenceQuiz';
 import { colors } from '@/theme';
@@ -22,21 +20,15 @@ import MicButton from './MicButton';
 const HINT_HIDE_DELAY_MS = 300; // مکث بعد از پایان پخش راهنما، قبل از مخفی‌شدن دوباره جمله
 
 // کادر پاسخ: وضعیت‌های «راهنما»، «در حال شنیدن»، «درست» و «غلط (با نمایش کلمه‌های جاافتاده)»
-const AnswerBox = memo(function AnswerBox({ status, sentence, words, hits, hintVisible, heard, listening, ready, supported }) {
+const AnswerBox = memo(function AnswerBox({ status, sentence, hintVisible, heard, listening, ready, supported }) {
     let body;
     if (status === 'correct') {
         body = <Text style={[styles.sentence, styles.sentenceOk]}>{sentence}</Text>;
-    } else if (status === 'wrong') {
+    } else if (status === 'wrong' && heard) {
         body = (
             <>
-                {!!heard && <Text style={styles.heardWrong}>{heard}</Text>}
-                <Text style={styles.sentence}>
-                    {words.map((w, i) => (
-                        <Text key={i} style={hits?.[i] ? styles.wordHit : styles.wordMiss}>
-                            {i < words.length - 1 ? `${w} ` : w}
-                        </Text>
-                    ))}
-                </Text>
+                <Text style={styles.heardWrong}>{heard}</Text>
+                <Text style={styles.retryText}>دوباره امتحان کن</Text>
             </>
         );
     } else if (hintVisible) {
@@ -85,7 +77,7 @@ export default function SentenceSpeakingModule({ sentences }) {
     const [index, setIndex] = useState(0);
     const [status, setStatus] = useState('idle'); // idle | correct | wrong
     const [hintVisible, setHintVisible] = useState(false);
-    const [hits, setHits] = useState(null); // کلمه‌های درست‌گفته‌شده (بعد از جواب غلط)
+    // const [hits, setHits] = useState(null); // کلمه‌های درست‌گفته‌شده (بعد از جواب غلط)
 
     const cards = useRef(null);
     const advanceTimer = useRef(null);
@@ -97,27 +89,23 @@ export default function SentenceSpeakingModule({ sentences }) {
     const total = items.length;
     const current = items[index];
     const words = useMemo(() => splitWords(current?.en), [current]);
-    const idle = status === 'idle';
+    const answered = status === 'correct';
 
     const match = useCallback((alts) => evaluateSpeech(words, alts).score >= SPEECH_PASS_SCORE, [words]);
 
     const handleCorrect = () => {
         setStatus('correct');
-        setHits(null);
         play(current);
         if (index < total - 1) {
             advanceTimer.current = setTimeout(() => cards.current?.goTo(index + 1), autoAdvanceDelay(current.durationMs));
         }
     };
 
-    const handleWrong = (alts) => {
-        setHits(evaluateSpeech(words, alts).hits);
-        setStatus('wrong');
-    };
+    const handleWrong = () => setStatus('wrong');
 
     const speech = useSpeechCheck({
         target: current?.en ?? '',
-        enabled: idle && !hintVisible,
+        enabled: !answered && !hintVisible, // بعد از اشتباه هم می‌شود دوباره گفت
         timeoutMs: listenTimeoutFor(current?.durationMs),
         match,
         onCorrect: handleCorrect,
@@ -141,14 +129,15 @@ export default function SentenceSpeakingModule({ sentences }) {
         stop();
         setStatus('idle');
         setHintVisible(false);
-        setHits(null);
         setIndex(i);
     };
 
     // راهنما: جمله نمایش داده و بازه مدیا پخش می‌شود، ۳۰۰ms بعد از پایان صدا دوباره مخفی می‌شود
     const showHint = () => {
-        if (!idle || speech.listening || hintVisible) return;
+        if (answered || speech.listening || hintVisible) return;
         clearTimeout(hintTimer.current);
+        speech.reset();      // متن شنیده‌شده قبلی پاک شود تا راهنما دیده شود
+        setStatus('idle');
         setHintVisible(true);
         play(current, {
             onEnd: () => {
@@ -158,28 +147,21 @@ export default function SentenceSpeakingModule({ sentences }) {
         });
     };
 
-    const retry = () => {
-        speech.reset();
-        setHits(null);
-        setStatus('idle');
+// با زدن میکروفون بعد از اشتباه، کادر به حالت آماده برمی‌گردد
+    const onMic = () => {
+        if (status === 'wrong') setStatus('idle');
+        speech.toggle();
     };
 
     if (total === 0) return null;
 
-    const micDisabled = !idle || hintVisible || !speech.supported;
+    const micDisabled = answered || hintVisible || !speech.supported;
 
     return (
         <View style={styles.flex}>
             <ScrollView style={styles.flex} contentContainerStyle={styles.root} showsVerticalScrollIndicator={false}>
                 <SwipeCards ref={cards} count={total} dotCount={total} index={index} onChange={go} nextDir={1}>
-                    <Text style={styles.question}>
-                        {current.sentenceCount > 1 ? (
-                            <>
-                                <Text style={styles.questionBold}>{speakingQuestionParts(current).reference}</Text>
-                                {speakingQuestionParts(current).suffix}
-                            </>
-                        ) : speakingQuestion(current)}
-                    </Text>
+                    <Text style={styles.question}>به انگلیسی بگو (مطابق متن)</Text>
 
                     <View style={styles.faBox}>
                         <Text style={styles.fa}>{current.fa}</Text>
@@ -188,8 +170,6 @@ export default function SentenceSpeakingModule({ sentences }) {
                     <AnswerBox
                         status={status}
                         sentence={current.en}
-                        words={words}
-                        hits={hits}
                         hintVisible={hintVisible}
                         heard={speech.heard}
                         listening={speech.listening}
@@ -197,36 +177,30 @@ export default function SentenceSpeakingModule({ sentences }) {
                         supported={speech.supported}
                     />
 
-                    {status === 'wrong' ? (
-                        <Button title="دوباره امتحان کن" variant="soft" onPress={retry} />
-                    ) : (
-                        <>
-                            {!!speech.note && idle ? <Text style={styles.note}>{speech.note}</Text> : null}
+                    {!!speech.note && !answered ? <Text style={styles.note}>{speech.note}</Text> : null}
 
-                            <View style={styles.controls}>
-                                <RoundIconButton
-                                    icon="bulb-outline"
-                                    size={52}
-                                    filled={hintVisible}
-                                    disabled={!idle || speech.listening || hintVisible}
-                                    onPress={showHint}
-                                    accessibilityLabel="راهنما"
-                                />
-                                <MicButton
-                                    listening={speech.listening}
-                                    ready={speech.ready}
-                                    disabled={micDisabled}
-                                    onPress={speech.toggle}
-                                />
-                                <View style={styles.controlSpacer} />
-                            </View>
+                    <View style={styles.controls}>
+                        <RoundIconButton
+                            icon="bulb-outline"
+                            size={52}
+                            filled={hintVisible}
+                            disabled={answered || speech.listening || hintVisible}
+                            onPress={showHint}
+                            accessibilityLabel="راهنما"
+                        />
+                        <MicButton
+                            listening={speech.listening}
+                            ready={speech.ready}
+                            disabled={micDisabled}
+                            onPress={onMic}
+                        />
+                        <View style={styles.controlSpacer} />
+                    </View>
 
-                            {status === 'correct' && (
-                                <Text style={styles.success}>
-                                    {index === total - 1 ? 'آفرین! آخرین جمله هم تمام شد 🎉' : 'آفرین! ✓'}
-                                </Text>
-                            )}
-                        </>
+                    {status === 'correct' && (
+                        <Text style={styles.success}>
+                            {index === total - 1 ? 'آفرین! آخرین جمله هم تمام شد 🎉' : 'آفرین! ✓'}
+                        </Text>
                     )}
                 </SwipeCards>
             </ScrollView>
@@ -263,7 +237,8 @@ const styles = StyleSheet.create({
     wordHit: { color: colors.success },
     wordMiss: { color: colors.danger },
     heard: { fontSize: 19, lineHeight: 28, color: colors.text, textAlign: 'center', writingDirection: 'ltr' },
-    heardWrong: { fontSize: 15, color: colors.sub, textAlign: 'center', writingDirection: 'ltr', textDecorationLine: 'line-through' },
+    heardWrong: { fontSize: 19, lineHeight: 28, color: colors.danger, textAlign: 'center', writingDirection: 'ltr' },
+    retryText: { fontSize: 13, color: colors.sub, textAlign: 'center' },
     placeholder: { fontSize: 15, color: colors.sub, textAlign: 'center' },
     note: { fontSize: 14, color: colors.danger, textAlign: 'center' },
     success: { fontSize: 15, fontWeight: '700', color: colors.success, textAlign: 'center' },

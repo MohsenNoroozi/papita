@@ -104,16 +104,4 @@ export const autoAdvanceDelay = (durationMs) => Math.max(1600, (durationMs || 0)
 
 // ---------- متن سؤال بر اساس تعداد جمله‌های عبارت ----------
 const ORDINALS_FA = ['اول', 'دوم', 'سوم', 'چهارم', 'پنجم', 'ششم', 'هفتم', 'هشتم', 'نهم', 'دهم'];
-const ordinalFa = n => ORDINALS_FA[n - 1] ?? `${n}م`;
-
-// «جمله» (عبارت تک‌جمله‌ای) یا «جمله دوم» (عبارت چندجمله‌ای)
-const sentenceRef = ({ sentenceNumber, sentenceCount }) =>
-    sentenceCount > 1 ? `جمله ${ordinalFa(sentenceNumber)}` : 'جمله';
-
-export const speakingQuestion = (sentence) => `${sentenceRef(sentence)} را دقیقا مطابق متن به انگلیسی بگو`;
-
-export const speakingQuestionParts = (sentence) => ({
-    reference: sentenceRef(sentence),
-    suffix: ' را دقیقا مطابق متن به انگلیسی بگو',
-    isMultiple: sentence.sentenceCount > 1,
-});
+export const ordinalFa = n => ORDINALS_FA[n - 1] ?? `${n}م`;
