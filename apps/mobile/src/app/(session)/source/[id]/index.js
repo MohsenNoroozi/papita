@@ -57,11 +57,12 @@ export default function SourceScreen() {
     const { items: sourceItems, byId, dueCount, learnableCount } = useSourceWords(words, progress, level);
     const items = useMemo(() => [...sourceItems].sort((a, b) => Number(a.id) - Number(b.id)), [sourceItems]);
 
-    // مقدارهای پیش‌فرض فقط هنگام mount ست می‌شوند
+    // سطح فعلی کاربر و تمام سطح‌های بالاتر به طور پیش‌فرض انتخاب هستند.
     const [filterOpen, setFilterOpen] = useState(false);
     const [query, setQuery] = useState('');
     const [statusFilter, setStatusFilter] = useState(() => new Set(DEFAULT_STATUSES));
-    const [levelFilter, setLevelFilter] = useState(() => new Set(level != null ? [level] : []));
+    const [levelFilterOverride, setLevelFilterOverride] = useState(null);
+    const levelFilter = levelFilterOverride ?? new Set(LEVEL_OPTIONS.map(({ key }) => key).filter((key) => level == null || key >= level));
 
     const filteredItems = useMemo(() => {
         const q = query.trim().toLowerCase();
@@ -89,7 +90,7 @@ export default function SourceScreen() {
     }, [statusFilter, levelFilter, query]);
 
     const onToggleStatus = useCallback((k) => setStatusFilter((s) => toggleIn(s, k)), []);
-    const onToggleLevel = useCallback((k) => setLevelFilter((s) => toggleIn(s, k)), []);
+    const onToggleLevel = useCallback((k) => setLevelFilterOverride((s) => toggleIn(s ?? new Set(LEVEL_OPTIONS.map(({ key }) => key).filter((key) => level == null || key >= level)), k)), [level]);
     const onOpenFilter = useCallback(() => {
         setMenuOpen(false);
         setFilterOpen(true);
