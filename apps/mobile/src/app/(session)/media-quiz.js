@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 
 import Text from '@/components/AppText';
 import Button from '@/components/Button';
@@ -45,14 +44,6 @@ export default function MediaQuizScreen() {
             <>
                 <Text style={styles.msg}>خواندن جمله‌ها انجام نشد</Text>
                 <Button title="تلاش دوباره" onPress={reload} style={styles.btn} />
-            </>
-        );
-    } else if (list.length === 0) {
-        body = (
-            <>
-                <Ionicons name="albums-outline" size={44} color={colors.sub} />
-                <Text style={styles.msg}>برای این بخش جمله‌ای برای آزمون علامت‌گذاری نشده است</Text>
-                <Text style={styles.sub}>اگر تازه جمله‌ها را ویژه کرده‌اند، مدیا را یک‌بار از صفحه منبع به‌روزرسانی کن</Text>
             </>
         );
     }

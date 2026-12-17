@@ -104,11 +104,11 @@ const Chip = memo(function Chip({
 /**
  * چیدن کلمه‌ها با کشیدن و رها کردن
  *
- * tokens          [{ id, text }] به ترتیب نامرتب (بانک)
- * placed          آرایه id کلمه‌های چیده‌شده در ناحیه پاسخ (به ترتیب)
- * onPlacedChange  (nextPlaced) => void
- * onGrab(bool)    لمس شروع/تمام شد (برای قفل‌کردن اسکرول والد)
- * status          idle | correct | wrong
+ * tokens [{ id, text }] به ترتیب نامرتب (بانک)
+ * placed آرایه id کلمه‌های چیده‌شده در ناحیه پاسخ (به ترتیب)
+ * onPlacedChange (nextPlaced) => void
+ * onGrab(bool) لمس شروع/تمام شد (برای قفل‌کردن اسکرول والد)
+ * status idle | correct | wrong
  *
  * - کلمه را از بانک به ناحیه پاسخ بکش (در هر جایی بین کلمه‌ها رها کن)
  * - کلمه‌های ناحیه پاسخ را جابه‌جا کن یا بیرون از ناحیه رها کن تا به بانک برگردند
@@ -255,15 +255,11 @@ export default function WordSorter({ tokens, placed, onPlacedChange, onGrab, dis
                         <Text style={styles.placeholder}>کلمه‌ها را انتخاب کن و اینجا بچین</Text>
                     </View>
                 )}
-                {answerTokens.map((t) => (
-                    <Chip key={t.id} token={t} inAnswer tone={answerTone} hidden={draggingId === t.id} {...chipProps} />
-                ))}
+                {answerTokens.map(t => (<Chip key={t.id} token={t} inAnswer tone={answerTone} hidden={draggingId === t.id} {...chipProps} />))}
             </View>
 
             <View style={styles.bank}>
-                {bankTokens.map((t) => (
-                    <Chip key={t.id} token={t} inAnswer={false} tone="bank" hidden={draggingId === t.id} {...chipProps} />
-                ))}
+                {bankTokens.map(t => (<Chip key={t.id} token={t} inAnswer={false} tone="bank" hidden={draggingId === t.id} {...chipProps} />))}
             </View>
 
             {ghost ? (

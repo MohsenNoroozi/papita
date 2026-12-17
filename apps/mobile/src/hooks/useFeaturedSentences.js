@@ -1,19 +1,25 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useCatalog } from '@/context/CatalogContext';
-import { downloadMedia, loadLocal } from '@/lib/mediaStore';
+import {useCallback, useEffect, useMemo, useState} from 'react';
+import {useCatalog} from '@/context/CatalogContext';
+import {downloadMedia, loadLocal} from '@/lib/mediaStore';
 
-// فقط جمله‌های ویژه داخل phrase.content.sentences که دستور/توضیح نیستند.
+// جمله‌های داخل phrase.content.sentences که دستور/توضیح نیستند.
 // هر جمله بازه پخش عبارت خودش (mediaUrl, startMs, endMs) و جایگاهش در عبارت را دارد.
+// if there is no featured sentence, all sentences will be returned
 const toSentences = (record) => {
     if (!record) return [];
-    const { media, url } = record;
+    const {media, url} = record;
     const out = [];
-    for (const phrase of record.phrases) {
-        if (phrase.isInstruction) continue;
-        const all = (phrase.sentences ?? []).filter((sentence) => sentence.text);
+    const phrases = record.phrases.filter(p => !p.isInstruction);
+    const hasFeatured = phrases.some((phrase) =>
+        (phrase.sentences ?? []).some((sentence) => sentence.text && sentence.isFeatured === true)
+    );
+
+    for (const phrase of phrases) {
+        const all = (phrase.sentences ?? []).filter(s => s.text);
         const durationMs = phrase.endMs - phrase.startMs;
+        const length = all.length;
         all.forEach((sentence, i) => {
-            if (sentence.isFeatured !== true) return;
+            if (sentence.isFeatured !== true && hasFeatured) return;
             out.push({
                 id: `${media.id}:${phrase.id}:${sentence.id ?? i}`,
                 en: sentence.text,
@@ -23,7 +29,7 @@ const toSentences = (record) => {
                 endMs: phrase.endMs,
                 durationMs,
                 sentenceNumber: i + 1, // جایگاه جمله در عبارت (از ۱)
-                sentenceCount: all.length, // تعداد جمله‌های عبارت
+                sentenceCount: length, // تعداد جمله‌های عبارت
             });
         });
     }
@@ -31,12 +37,12 @@ const toSentences = (record) => {
 };
 
 /**
- * جمله‌های ویژه یک مدیا (mediaId) یا همه مدیاهای یک منبع (sourceId) از نسخه محلی (آفلاین).
+ * جمله‌های ویژه مدیا (یا همه جمله‌هایش اگر جمله ویژه‌ای نداشته باشد)، از نسخه محلی.
  * status: loading | ok | error
  */
-export default function useFeaturedSentences({ mediaId, sourceId }) {
-    const { getMediaOfSource } = useCatalog();
-    const [state, setState] = useState({ status: 'loading', sentences: [] });
+export default function useFeaturedSentences({mediaId, sourceId}) {
+    const {getMediaOfSource} = useCatalog();
+    const [state, setState] = useState({status: 'loading', sentences: []});
 
     // کلید پایدار (رشته) تا با تغییر هویت تابع catalog دوباره بارگذاری نشود
     const idsKey = useMemo(() => {
@@ -47,7 +53,7 @@ export default function useFeaturedSentences({ mediaId, sourceId }) {
 
     const load = useCallback(
         async (isAlive = () => true) => {
-            setState((s) => ({ ...s, status: 'loading' }));
+            setState((s) => ({...s, status: 'loading'}));
             try {
                 const ids = idsKey ? idsKey.split(',').map(Number) : [];
                 const records = await Promise.all(ids.map(async (id) => {
@@ -60,10 +66,13 @@ export default function useFeaturedSentences({ mediaId, sourceId }) {
                     }
                     return record;
                 }));
-                if (isAlive()) setState({ status: 'ok', sentences: records.flatMap(toSentences) });
+                if (isAlive()) {
+                    // در مجموعه چندمدیایی، fallback برای هر مدیا جداگانه اعمال می‌شود.
+                    setState({status: 'ok', sentences: records.flatMap(r => toSentences(r))});
+                }
             } catch (e) {
                 console.warn('featured sentences load failed:', e);
-                if (isAlive()) setState({ status: 'error', sentences: [] });
+                if (isAlive()) setState({status: 'error', sentences: []});
             }
         },
         [idsKey]
@@ -78,5 +87,5 @@ export default function useFeaturedSentences({ mediaId, sourceId }) {
     }, [load]);
 
     const reload = useCallback(() => load(), [load]);
-    return { ...state, reload };
+    return {...state, reload};
 }
