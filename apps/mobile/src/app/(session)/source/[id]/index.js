@@ -36,8 +36,6 @@ const toggleIn = (set, key) => {
 const keyExtractor = (r) => String(r.id);
 
 export default function SourceScreen() {
-    const { width: screenWidth } = useWindowDimensions();
-    const mediaCardWidth = (screenWidth - 24 - 12) / 2;
     const router = useRouter();
     const { id } = useLocalSearchParams();
     const sourceId = Number(id);
@@ -131,9 +129,9 @@ export default function SourceScreen() {
     const onOpenMedia = useCallback((mid) => router.push(`/(session)/media?id=${mid}`), [router]);
     const renderMediaItem = useCallback(
         ({ item }) => (
-            <MediaRow id={item.id} type={item.type} title={item.title} description={item.description} thumb={item.thumb} thumbnailUrl={item.thumbnail_url} onPress={onOpenMedia} style={{ width: mediaCardWidth }} />
+            <MediaRow id={item.id} type={item.type} title={item.title} description={item.description} thumb={item.thumb} thumbnailUrl={item.thumbnail_url} onPress={onOpenMedia} style={styles.mediaCard} />
         ),
-        [mediaCardWidth, onOpenMedia]
+        [onOpenMedia]
     );
 
     // با ترک صفحه، منو بسته و انتخاب‌ها پاک شود
@@ -280,14 +278,13 @@ export default function SourceScreen() {
     return (
         <View style={styles.screen}>
             <Animated.FlatList
-                key={isWordsTab ? 'words-list' : 'media-grid'}
+                key={isWordsTab ? 'words-list' : 'media-list'}
                 style={styles.flex}
                 data={isWordsTab ? filteredItems : mediaItems}
                 extraData={isWordsTab ? selected : mediaItems}
                 keyExtractor={keyExtractor}
                 renderItem={isWordsTab ? renderItem : renderMediaItem}
-                numColumns={isWordsTab ? 1 : 2}
-                columnWrapperStyle={!isWordsTab ? styles.mediaColumns : undefined}
+                numColumns={1}
                 initialNumToRender={12}
                 maxToRenderPerBatch={8}
                 windowSize={7}
@@ -441,7 +438,7 @@ const styles = StyleSheet.create({
     emptyFilters: { fontSize: 14, lineHeight: 28, color: colors.sub, textAlign: 'center' },
     list: { paddingHorizontal: 12, paddingBottom: 170, gap: 8 },
     mediaWrapper: {flex: 1, flexDirection: 'row', paddingHorizontal: 20},
-    mediaColumns: { gap: 12, justifyContent: 'flex-start' },
+    mediaCard: { width: '100%' },
     downloadWrap: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, paddingTop: 64, paddingBottom: 48, gap: 12 },
     downloadHint: { fontSize: 15, color: colors.sub, textAlign: 'center' },
     progressWrap: { alignSelf: 'stretch', paddingHorizontal: 24, gap: 8 },
