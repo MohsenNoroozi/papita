@@ -15,7 +15,7 @@ import { colors } from '@/theme';
 import Button from '@/components/Button';
 import StepResult from './StepResult';
 import SwipeCards from './SwipeCards';
-import { ModuleEmpty } from './shared';
+import { ModuleEmpty, ResultActions } from './shared';
 
 // پنل دیباگ روی صفحه (لاگ رویدادها + دکمه‌های تغییر تنظیمات). بعد از پیدا کردن بهترین حالت false کن.
 const DEBUG = false;
@@ -65,7 +65,7 @@ function isMatch(target, alternatives, extra = []) {
  * هر کلمه یک کارت است + یک صفحه پایانی؛ کشیدن به راست = بعدی، کشیدن به چپ = قبلی.
  * saved / onSave: ذخیره پیشرفت تا با رفتن به مرحله دیگر از بین نرود
  */
-export default function SpeakingModule({ words, saved, onSave, onComplete }) {
+export default function SpeakingModule({ words, saved, onSave, onComplete, onNext, onRestart }) {
     const { autoSpeak } = useSettings();
     const onSaveRef = useRef(onSave);
     onSaveRef.current = onSave;
@@ -478,6 +478,7 @@ export default function SpeakingModule({ words, saved, onSave, onComplete }) {
                 <SwipeCards ref={cards} count={total + 1} dotCount={total} index={index} onChange={go}>
                     {content}
                 </SwipeCards>
+                {isResult ? <ResultActions onNext={onNext} onRestart={onRestart} /> : null}
             </ScrollView>
 
             {DEBUG ? (

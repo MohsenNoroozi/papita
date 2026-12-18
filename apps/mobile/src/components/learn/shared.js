@@ -36,6 +36,16 @@ export function StepNav({ onNext, onPrev, onRestart, style }) {
     );
 }
 
+export function ResultActions({ onNext, onRestart }) {
+    if (!onNext && !onRestart) return null;
+    return (
+        <View style={styles.resultActions}>
+            {onNext ? <Button title="مرحله بعد" icon={<Ionicons name="arrow-back-outline" size={20} />} onPress={onNext} /> : null}
+            {onRestart ? <Button title="تکرار مرحله" variant="outline" icon={<Ionicons name="refresh-outline" size={20} />} onPress={onRestart} /> : null}
+        </View>
+    );
+}
+
 export function ModuleEmpty() {
     return (
         <View style={styles.center}>
@@ -56,6 +66,7 @@ export function ModuleDone({ title = 'آفرین!', subtitle }) {
 }
 
 const styles = StyleSheet.create({
+    resultActions: { gap: 12, marginTop: 24, alignSelf: 'stretch' },
     center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
     empty: { fontSize: 16, color: colors.sub },
     emoji: { fontSize: 56 },

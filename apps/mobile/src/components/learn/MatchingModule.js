@@ -6,7 +6,7 @@ import { shuffle } from '@/leitner';
 import { speak, stopSpeaking } from '@/speech';
 import { colors } from '@/theme';
 import ProgressBar from '@/components/ProgressBar';
-import { ModuleDone, ModuleEmpty } from './shared';
+import { ModuleDone, ModuleEmpty, ResultActions } from './shared';
 
 const ROUND_SIZE = 5;
 
@@ -25,7 +25,7 @@ function makeRounds(words) {
  * قدم «تطبیق»: هر کلمه انگلیسی را با معنی فارسی‌اش جفت کن
  * saved / onSave: ذخیره پیشرفت (دورها، جفت‌های درست) تا با رفتن به مرحله دیگر از بین نرود
  */
-export default function MatchingModule({ words, saved, onSave, onNext, onPrev, onRestart, onComplete }) {
+export default function MatchingModule({ words, saved, onSave, onNext, onRestart, onComplete }) {
     const { autoSpeak } = useSettings();
     const onSaveRef = useRef(onSave);
     onSaveRef.current = onSave;
@@ -76,12 +76,12 @@ export default function MatchingModule({ words, saved, onSave, onNext, onPrev, o
 
     if (finished) {
         return (
-            <ModuleDone
-                subtitle={mistakes === 0 ? 'همه را بدون اشتباه جفت کردی' : `با ${mistakes} اشتباه تمام شد`}
-                onNext={onNext}
-                onPrev={onPrev}
-                onRestart={onRestart}
-            />
+            <ScrollView contentContainerStyle={styles.resultRoot}>
+                <View style={styles.resultCard}>
+                    <ModuleDone subtitle={mistakes === 0 ? 'همه را بدون اشتباه جفت کردی' : `با ${mistakes} اشتباه تمام شد`} />
+                </View>
+                <ResultActions onNext={onNext} onRestart={onRestart} />
+            </ScrollView>
         );
     }
 
@@ -160,6 +160,8 @@ export default function MatchingModule({ words, saved, onSave, onNext, onPrev, o
 }
 
 const styles = StyleSheet.create({
+    resultRoot: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 16 },
+    resultCard: { backgroundColor: colors.card, borderRadius: 28, padding: 20 },
     root: { padding: 20, gap: 8 },
     question: { fontSize: 16, color: colors.sub, textAlign: 'center', marginVertical: 12 },
     cols: { flexDirection: 'row', gap: 12 },

@@ -9,7 +9,7 @@ import { speak, stopSpeaking } from '@/speech';
 import { colors } from '@/theme';
 import StepResult from './StepResult';
 import SwipeCards from './SwipeCards';
-import { ModuleEmpty } from './shared';
+import { ModuleEmpty, ResultActions } from './shared';
 
 // گزینه‌های غلط: اول از کلمات همین دسته، بعد از pool (کل کاتالوگ)
 function makeItem(word, words, pool) {
@@ -31,7 +31,7 @@ function makeItem(word, words, pool) {
  * words: کلمات دسته | pool: همه کلمات کاتالوگ (برای گزینه‌های غلط)
  * saved / onSave: ذخیره پیشرفت تا با رفتن به مرحله دیگر از بین نرود
  */
-export default function MultipleChoiceModule({words, pool = [], saved, onSave, onComplete}) {
+export default function MultipleChoiceModule({words, pool = [], saved, onSave, onComplete, onNext, onRestart}) {
     const { autoSpeak } = useSettings();
     const onSaveRef = useRef(onSave);
     onSaveRef.current = onSave;
@@ -143,7 +143,7 @@ export default function MultipleChoiceModule({words, pool = [], saved, onSave, o
                         />
                     ) : (
                         <>
-                            <Text style={styles.question}>معنی این کلمه چیست؟</Text>
+                            <Text style={styles.question}>معنی این کلمه کدام است؟</Text>
                             <View style={styles.promptRow}>
                                 <Text
                                     onPress={() => speak(current.word.en)}
@@ -193,6 +193,7 @@ export default function MultipleChoiceModule({words, pool = [], saved, onSave, o
                         </>
                     )}
                 </SwipeCards>
+                {isResult ? <ResultActions onNext={onNext} onRestart={onRestart} /> : null}
             </ScrollView>
 
         </View>

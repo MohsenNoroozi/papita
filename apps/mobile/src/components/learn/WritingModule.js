@@ -7,7 +7,7 @@ import { colors } from '@/theme';
 import Button from '@/components/Button';
 import StepResult from './StepResult';
 import SwipeCards from './SwipeCards';
-import { ModuleEmpty } from './shared';
+import { ModuleEmpty, ResultActions } from './shared';
 
 const makeItem = (word) => ({ id: Math.random().toString(36).slice(2), word });
 const norm = (s) => s.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -19,7 +19,7 @@ const blanks = (en) => en.split('').map((c) => (c === ' ' ? '\u00A0' : '_')).joi
  * هر کلمه یک کارت است + یک صفحه پایانی؛ کشیدن به راست = بعدی، کشیدن به چپ = قبلی.
  * saved / onSave: ذخیره پیشرفت تا با رفتن به مرحله دیگر از بین نرود
  */
-export default function WritingModule({ words, saved, onSave, onComplete }) {
+export default function WritingModule({ words, saved, onSave, onComplete, onNext, onRestart }) {
     const onSaveRef = useRef(onSave);
     onSaveRef.current = onSave;
 
@@ -171,6 +171,7 @@ export default function WritingModule({ words, saved, onSave, onComplete }) {
                 <SwipeCards ref={cards} count={total + 1} dotCount={total} index={index} onChange={go}>
                     {content}
                 </SwipeCards>
+                {isResult ? <ResultActions onNext={onNext} onRestart={onRestart} /> : null}
             </ScrollView>
 
         </KeyboardAvoidingView>

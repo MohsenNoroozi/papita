@@ -4,10 +4,8 @@ import Text from '@/components/AppText';
 import { useSettings } from '@/context/SettingsContext';
 import { speak, speakSequence } from '@/speech';
 import { colors } from '@/theme';
-import Button from '@/components/Button';
 import SwipeCards from './SwipeCards';
-import { ModuleEmpty } from './shared';
-import {Ionicons} from "@expo/vector-icons";
+import { ModuleEmpty, ResultActions } from './shared';
 
 // زمان‌بندی تلفظ خودکار (میلی‌ثانیه)
 const PAUSE_BETWEEN_WORDS = 700;
@@ -125,12 +123,7 @@ export default function IntroModule({ words, saved, onSave, onComplete, onRestar
                         </>
                     )}
                 </SwipeCards>
-                {isResult ? (
-                    <View style={styles.actions}>
-                        {onNext ? <Button title="مرحله بعد" icon={<Ionicons name="arrow-back-outline" size={20}/>} onPress={onNext} /> : null}
-                        {onRestart ? <Button title="تکرار مرحله" variant="outline" icon={<Ionicons name="refresh-outline" size={20}/>} onPress={onRestart} /> : null}
-                    </View>
-                ) : null}
+                {isResult ? <ResultActions onNext={onNext} onRestart={onRestart} /> : null}
             </ScrollView>
 
         </View>
@@ -151,7 +144,6 @@ const styles = StyleSheet.create({
     listEn: { flex: 1, fontSize: 17, fontWeight: '700', color: colors.text, textAlign: 'left' },
     listFa: { flex: 1, fontSize: 15, color: colors.text, textAlign: 'right', writingDirection: 'rtl' },
     question: { fontSize: 16, color: colors.sub, textAlign: 'center' },
-    actions: { gap: 12, marginTop: 24 },
     faBox: {
         backgroundColor: colors.bg,
         borderRadius: 18,

@@ -9,7 +9,7 @@ import { speak, stopSpeaking } from '@/speech';
 import { colors } from '@/theme';
 import StepResult from './StepResult';
 import SwipeCards from './SwipeCards';
-import { ModuleEmpty } from './shared';
+import { ModuleEmpty, ResultActions } from './shared';
 
 // ردیف‌های کیبورد (QWERTY)
 const KEY_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
@@ -27,7 +27,7 @@ const makeItem = (word) => ({ id: Math.random().toString(36).slice(2), word });
  * هر کلمه یک کارت است + یک صفحه پایانی؛ کشیدن به راست = بعدی، کشیدن به چپ = قبلی.
  * saved / onSave: ذخیره پیشرفت تا با رفتن به مرحله دیگر از بین نرود
  */
-export default function ScrambleModule({ words, saved, onSave, onComplete }) {
+export default function ScrambleModule({ words, saved, onSave, onComplete, onNext, onRestart }) {
     const { autoSpeak } = useSettings();
     const onSaveRef = useRef(onSave);
     onSaveRef.current = onSave;
@@ -319,6 +319,7 @@ export default function ScrambleModule({ words, saved, onSave, onComplete }) {
                 <SwipeCards ref={cards} count={total + 1} dotCount={total} index={index} onChange={go}>
                     {content}
                 </SwipeCards>
+                {isResult ? <ResultActions onNext={onNext} onRestart={onRestart} /> : null}
             </ScrollView>
             {keyboard}
         </View>
