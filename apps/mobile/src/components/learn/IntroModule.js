@@ -1,12 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Text from '@/components/AppText';
 import { useSettings } from '@/context/SettingsContext';
 import { speak, speakSequence } from '@/speech';
 import { colors } from '@/theme';
-import StepResult from './StepResult';
+import Button from '@/components/Button';
 import SwipeCards from './SwipeCards';
 import { ModuleEmpty } from './shared';
+import {Ionicons} from "@expo/vector-icons";
 
 // زمان‌بندی تلفظ خودکار (میلی‌ثانیه)
 const PAUSE_BETWEEN_WORDS = 700;
@@ -19,55 +20,43 @@ const PAUSE_BEFORE_EXAMPLE = 1200;
  * کشیدن به راست = بعدی، کشیدن به چپ = قبلی (داخل SwipeCards)
  * «دیدن» هر کارت مثل جواب درست حساب می‌شود
  */
-export default function IntroModule({ words, saved, onSave, onComplete }) {
+export default function IntroModule({ words, saved, onSave, onComplete, onRestart, onNext }) {
     const { autoSpeak } = useSettings();
-    const autoSpeakRef = useRef(autoSpeak);
-    autoSpeakRef.current = autoSpeak;
-    const onSaveRef = useRef(onSave);
-    onSaveRef.current = onSave;
-
-    const [viewed, setViewed] = useState(() => new Set(saved?.viewed ?? []));
-    const last = useRef(saved?.last ?? -1); // آخرین کارت دیده‌شده
-    // بازگشت: یک کارت بعد از آخرین کارت دیده‌شده (یا صفحه پایانی)
-    const [index, setIndex] = useState(() => Math.min(last.current + 1, words.length));
+    const [index, setIndex] = useState(() => Math.min((saved?.last ?? -1) + 1, words.length));
+    const [viewed, setViewed] = useState(() => {
+        const initial = new Set(saved?.viewed ?? []);
+        if (words[index]) initial.add(words[index].id);
+        return initial;
+    });
 
     const word = words[index]; // undefined = صفحه پایانی
     const isResult = words.length > 0 && index >= words.length;
     const complete = words.length > 0 && viewed.size === words.length;
 
     // تا کاربر جابه‌جا نشده، تلفظ خودکار نداریم (کلمه اول هنگام ورود به صفحه خوانده نمی‌شود)
-    const hasMoved = useRef(false);
-
-    // کارت نمایش‌داده‌شده «دیده‌شده» ثبت می‌شود
-    useEffect(() => {
-        if (index >= words.length) return;
-        last.current = index;
-        const id = words[index].id;
-        setViewed((v) => (v.has(id) ? v : new Set(v).add(id)));
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [index]);
+    const [hasMoved, setHasMoved] = useState(false);
 
     useEffect(() => {
-        onSaveRef.current?.({ viewed: [...viewed], last: last.current });
-    }, [viewed, index]);
+        onSave?.({ viewed: [...viewed], last: Math.min(index, words.length - 1) });
+    }, [viewed, index, words.length, onSave]);
 
     useEffect(() => {
         if (complete) onComplete?.();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [complete]);
+    }, [complete, onComplete]);
 
     // ---------- تلفظ خودکار: کلمه دو بار، بعد جمله مثال ----------
     useEffect(() => {
-        if (!word || !hasMoved.current || !autoSpeakRef.current) return;
+        if (!word || !hasMoved || !autoSpeak) return;
         return speakSequence([
             { text: word.en },
             { text: word.en, pause: PAUSE_BETWEEN_WORDS },
             ...(word.example ? [{ text: word.example, pause: PAUSE_BEFORE_EXAMPLE }] : []),
         ]);
-    }, [word?.id, word?.en, word?.example]);
+    }, [word, hasMoved, autoSpeak]);
 
     const go = (i) => {
-        hasMoved.current = true;
+        setHasMoved(true);
+        if (words[i]) setViewed((v) => v.has(words[i].id) ? v : new Set(v).add(words[i].id));
         setIndex(i);
     };
 
@@ -85,15 +74,24 @@ export default function IntroModule({ words, saved, onSave, onComplete }) {
                     dotCount={words.length}
                     index={index}
                     onChange={go}
-                    style={styles.card}
+                    style={isResult ? styles.resultCard : styles.card}
                 >
                     {isResult ? (
-                        <StepResult
-                            complete={complete}
-                            lines={[`${viewed.size} از ${words.length} کلمه را دیدی`]}
-                        />
+                        <ScrollView
+                            style={styles.wordList}
+                            nestedScrollEnabled
+                            showsVerticalScrollIndicator
+                        >
+                            {words.filter((item) => viewed.has(item.id)).map((item) => (
+                                <View key={item.id} style={styles.wordRow}>
+                                    <Text style={styles.listEn}>{item.en}</Text>
+                                    <Text style={styles.listFa}>{item.fa}</Text>
+                                </View>
+                            ))}
+                        </ScrollView>
                     ) : (
                         <>
+                            <Text style={styles.question}>این واژه را به همراه معنی به خاطر بسپار</Text>
                             <View style={styles.enRow}>
                                 <Text
                                     onPress={() => speak(word.en)}
@@ -127,6 +125,12 @@ export default function IntroModule({ words, saved, onSave, onComplete }) {
                         </>
                     )}
                 </SwipeCards>
+                {isResult ? (
+                    <View style={styles.actions}>
+                        {onNext ? <Button title="مرحله بعد" icon={<Ionicons name="arrow-back-outline" size={20}/>} onPress={onNext} /> : null}
+                        {onRestart ? <Button title="تکرار مرحله" variant="outline" icon={<Ionicons name="refresh-outline" size={20}/>} onPress={onRestart} /> : null}
+                    </View>
+                ) : null}
             </ScrollView>
 
         </View>
@@ -136,10 +140,18 @@ export default function IntroModule({ words, saved, onSave, onComplete }) {
 const styles = StyleSheet.create({
     flex: { flex: 1 },
     content: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 16 },
+    instruction: { fontSize: 16, fontWeight: '700', color: colors.text, textAlign: 'center', writingDirection: 'rtl', marginBottom: 12 },
     // روی استایل پایه SwipeCards اعمال می‌شود
     card: { gap: 16, minHeight: 365 },
-    enRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingTop: 16 },
-    en: { fontSize: 42, fontWeight: '800', color: colors.text, textAlign: 'left', flexShrink: 1 },
+    enRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingTop: 16, marginBottom: 8 },
+    en: { fontSize: 36, fontWeight: '800', color: colors.text, textAlign: 'center', flexShrink: 1 },
+    resultCard: { padding: 14 },
+    wordList: { maxHeight: 320, flexGrow: 0 },
+    wordRow: {direction: 'ltr', flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+    listEn: { flex: 1, fontSize: 17, fontWeight: '700', color: colors.text, textAlign: 'left' },
+    listFa: { flex: 1, fontSize: 15, color: colors.text, textAlign: 'right', writingDirection: 'rtl' },
+    question: { fontSize: 16, color: colors.sub, textAlign: 'center' },
+    actions: { gap: 12, marginTop: 24 },
     faBox: {
         backgroundColor: colors.bg,
         borderRadius: 18,
@@ -147,9 +159,10 @@ const styles = StyleSheet.create({
         paddingHorizontal: 16,
         alignItems: 'center',
     },
-    fa: { fontSize: 30, fontWeight: '700', color: colors.text, textAlign: 'center', writingDirection: 'rtl' },
+    fa: { fontSize: 26, fontWeight: '700', color: colors.text, textAlign: 'center', writingDirection: 'rtl' },
     // فاصله بیشتر بین معنی و مثال (علاوه بر gap کارت)
     exampleBox: {
+        direction: 'ltr',
         gap: 8,
         marginTop: 36,
         padding: 14,

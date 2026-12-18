@@ -126,7 +126,7 @@ export default function LearnSession({ words, title = 'یادگیری', onDone }
             key: 'next',
             icon: 'arrow-back-outline',
             label: 'مرحله بعد',
-            filled: true,
+            filled: false,
             disabled: current === STEPS.length - 1,
             onPress: () => setCurrent(current + 1),
         },
