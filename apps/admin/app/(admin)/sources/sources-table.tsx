@@ -124,10 +124,11 @@ export function SourcesTable({sources, collections}: {
 
     // نمایش آنی ترتیب جدید؛ بعد از پایان action، داده‌ی سرور (revalidate شده) جایگزین می‌شود
     // و اگر action شکست بخورد خودبه‌خود به ترتیب قبلی برمی‌گردد
-    const [optimistic, applyOrder] = useOptimistic(sources, (state, next: SourceRow[]) => [
-        ...state.filter((s) => s.collectionId !== next[0]?.collectionId),
-        ...next,
-    ])
+    const [optimistic, applyOrder] = useOptimistic(sources, (state, next: SourceRow[]) => {
+        const collection = next[0]?.collectionId
+        let index = 0
+        return state.map((source) => source.collectionId === collection ? next[index++] ?? source : source)
+    })
 
     const inCollection = useMemo(
         () => collectionId === "all" ? optimistic : optimistic.filter((s) => String(s.collectionId) === collectionId),
@@ -146,7 +147,7 @@ export function SourcesTable({sources, collections}: {
     const pagedRows = rows.slice((currentPage - 1) * pageSize, currentPage * pageSize)
 
     // هنگام جستجو لیست ناقص است و جابه‌جایی معنی ندارد
-    const dragDisabled = q !== "" || collectionId === "all" || rows.length > pageSize
+    const dragDisabled = q !== "" || collectionId === "all"
 
     const sensors = useSensors(
         useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -218,6 +219,12 @@ export function SourcesTable({sources, collections}: {
                     />
                 </div>
             </div>
+
+            {collectionId === "all" || q !== "" ? (
+                <p className="text-sm text-muted-foreground">
+                    برای تغییر ترتیب، یک مجموعه را انتخاب کنید و جستجو را پاک کنید.
+                </p>
+            ) : null}
 
             <div className="rounded-2xl border">
                 <DndContext
