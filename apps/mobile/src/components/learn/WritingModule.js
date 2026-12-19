@@ -5,9 +5,10 @@ import { shuffle } from '@/leitner';
 import { speak, stopSpeaking } from '@/speech';
 import { colors } from '@/theme';
 import Button from '@/components/Button';
-import StepResult from './StepResult';
+import StepResult, { resultStats } from './StepResult';
+import useQuestionedWords from './useQuestionedWords';
 import SwipeCards from './SwipeCards';
-import { ModuleEmpty, ResultActions } from './shared';
+import { ModuleEmpty } from './shared';
 
 const makeItem = (word) => ({ id: Math.random().toString(36).slice(2), word });
 const norm = (s) => s.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -29,6 +30,7 @@ export default function WritingModule({ words, saved, onSave, onComplete, onNext
     const last = useRef(saved?.last ?? -1); // اندیس آخرین کارت حل‌شده
     // بازگشت: یک کارت بعد از آخرین جواب درست (یا صفحه پایانی)
     const [index, setIndex] = useState(() => Math.min(last.current + 1, items.length));
+    const { questioned, visit } = useQuestionedWords(items, index, saved);
     const [text, setText] = useState('');
     const [status, setStatus] = useState('idle'); // idle | correct | wrong
     const timer = useRef(null);
@@ -47,8 +49,8 @@ export default function WritingModule({ words, saved, onSave, onComplete, onNext
     );
 
     useEffect(() => {
-        onSaveRef.current?.({ items, solved: [...solved], missed, last: last.current });
-    }, [items, solved, missed]);
+        onSaveRef.current?.({ items, solved: [...solved], missed, questioned: [...questioned], last: last.current });
+    }, [items, solved, missed, questioned]);
 
     useEffect(() => {
         if (complete) onComplete?.();
@@ -63,6 +65,7 @@ export default function WritingModule({ words, saved, onSave, onComplete, onNext
         timer.current = null;
         setText('');
         setStatus('idle');
+        visit(i);
         setIndex(i);
     };
 
@@ -101,7 +104,10 @@ export default function WritingModule({ words, saved, onSave, onComplete, onNext
     if (isResult) {
         content = (
             <StepResult
+                onNext={onNext}
+                onRestart={onRestart}
                 complete={complete}
+                stats={resultStats(total, firstTry, missed.length, questioned.size)}
                 lines={[
                     `${solved.size} از ${total} کلمه را درست نوشتی`,
                     `${firstTry} از ${total} کلمه را بار اول درست نوشتی`,
@@ -171,7 +177,6 @@ export default function WritingModule({ words, saved, onSave, onComplete, onNext
                 <SwipeCards ref={cards} count={total + 1} dotCount={total} index={index} onChange={go}>
                     {content}
                 </SwipeCards>
-                {isResult ? <ResultActions onNext={onNext} onRestart={onRestart} /> : null}
             </ScrollView>
 
         </KeyboardAvoidingView>

@@ -6,7 +6,8 @@ import { shuffle } from '@/leitner';
 import { speak, stopSpeaking } from '@/speech';
 import { colors } from '@/theme';
 import ProgressBar from '@/components/ProgressBar';
-import { ModuleDone, ModuleEmpty, ResultActions } from './shared';
+import { ModuleEmpty } from './shared';
+import StepResult, { resultStats } from './StepResult';
 
 const ROUND_SIZE = 5;
 
@@ -22,7 +23,6 @@ function makeRounds(words) {
 }
 
 /**
- * قدم «تطبیق»: هر کلمه انگلیسی را با معنی فارسی‌اش جفت کن
  * saved / onSave: ذخیره پیشرفت (دورها، جفت‌های درست) تا با رفتن به مرحله دیگر از بین نرود
  */
 export default function MatchingModule({ words, saved, onSave, onNext, onRestart, onComplete }) {
@@ -37,6 +37,7 @@ export default function MatchingModule({ words, saved, onSave, onNext, onRestart
     const [selR, setSelR] = useState(null);
     const [wrong, setWrong] = useState(null); // { l, r }
     const [mistakes, setMistakes] = useState(saved?.mistakes ?? 0);
+    const [missed, setMissed] = useState(() => new Set(saved?.missed ?? []));
     const [finished, setFinished] = useState(saved?.finished ?? false);
     const locked = useRef(false);
     const timer = useRef(null);
@@ -59,9 +60,10 @@ export default function MatchingModule({ words, saved, onSave, onNext, onRestart
             roundIdx: nextIdx,
             matched: roundDone ? [] : [...matched],
             mistakes,
+            missed: [...missed],
             finished: finished || (roundDone && nextIdx >= rounds.length),
         });
-    }, [rounds, roundIdx, matched, mistakes, finished]);
+    }, [rounds, roundIdx, matched, mistakes, missed, finished]);
 
     useEffect(() => {
         if (finished) onComplete?.();
@@ -78,9 +80,8 @@ export default function MatchingModule({ words, saved, onSave, onNext, onRestart
         return (
             <ScrollView contentContainerStyle={styles.resultRoot}>
                 <View style={styles.resultCard}>
-                    <ModuleDone subtitle={mistakes === 0 ? 'همه را بدون اشتباه جفت کردی' : `با ${mistakes} اشتباه تمام شد`} />
+                    <StepResult complete onNext={onNext} onRestart={onRestart} stats={resultStats(words.length, words.length - missed.size, missed.size)} />
                 </View>
-                <ResultActions onNext={onNext} onRestart={onRestart} />
             </ScrollView>
         );
     }
@@ -118,6 +119,7 @@ export default function MatchingModule({ words, saved, onSave, onNext, onRestart
             locked.current = true;
             setWrong({ l, r });
             setMistakes((c) => c + 1);
+            setMissed((prev) => new Set(prev).add(l));
             timer.current = setTimeout(() => {
                 setWrong(null);
                 setSelL(null);
@@ -137,7 +139,7 @@ export default function MatchingModule({ words, saved, onSave, onNext, onRestart
     return (
         <ScrollView contentContainerStyle={styles.root}>
             <ProgressBar value={(roundIdx + matched.size / Math.max(round.length, 1)) / rounds.length} />
-            <Text style={styles.question}>هر کلمه را با معنی‌اش جفت کن</Text>
+            <Text style={styles.question}>هر کلمه را به معنی‌اش مرتبط کن.</Text>
 
             <View style={styles.cols}>
                 <View style={styles.col}>

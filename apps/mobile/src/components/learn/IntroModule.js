@@ -5,7 +5,8 @@ import { useSettings } from '@/context/SettingsContext';
 import { speak, speakSequence } from '@/speech';
 import { colors } from '@/theme';
 import SwipeCards from './SwipeCards';
-import { ModuleEmpty, ResultActions } from './shared';
+import { ModuleEmpty } from './shared';
+import StepResult from './StepResult';
 
 // زمان‌بندی تلفظ خودکار (میلی‌ثانیه)
 const PAUSE_BETWEEN_WORDS = 700;
@@ -75,21 +76,16 @@ export default function IntroModule({ words, saved, onSave, onComplete, onRestar
                     style={isResult ? styles.resultCard : styles.card}
                 >
                     {isResult ? (
-                        <ScrollView
-                            style={styles.wordList}
-                            nestedScrollEnabled
-                            showsVerticalScrollIndicator
-                        >
-                            {words.filter((item) => viewed.has(item.id)).map((item) => (
-                                <View key={item.id} style={styles.wordRow}>
-                                    <Text style={styles.listEn}>{item.en}</Text>
-                                    <Text style={styles.listFa}>{item.fa}</Text>
-                                </View>
-                            ))}
-                        </ScrollView>
+                        <StepResult
+                            complete={complete}
+                            stats={[{ label: 'تعداد کل کلمات', value: `${viewed.size} / ${words.length}` }]}
+                            onNext={onNext}
+                            onRestart={onRestart}
+                            sections={[{ title: 'کلمات مرورشده', words: words.filter((item) => viewed.has(item.id)) }]}
+                        />
                     ) : (
                         <>
-                            <Text style={styles.question}>این واژه را به همراه معنی به خاطر بسپار</Text>
+                            <Text style={styles.question}>این کلمه را به همراه معنی به خاطر بسپار</Text>
                             <View style={styles.enRow}>
                                 <Text
                                     onPress={() => speak(word.en)}
@@ -123,7 +119,6 @@ export default function IntroModule({ words, saved, onSave, onComplete, onRestar
                         </>
                     )}
                 </SwipeCards>
-                {isResult ? <ResultActions onNext={onNext} onRestart={onRestart} /> : null}
             </ScrollView>
 
         </View>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
 import Text from '@/components/AppText';
 import { colors } from '@/theme';
 import Button from '@/components/Button';
@@ -7,7 +7,7 @@ import SpeakButton from '@/components/SpeakButton';
 import { ModuleEmpty } from './shared';
 
 /**
- * قدم «پایان»: همه کلمات زیر هم، و بعد از آن دکمه «همه را یاد گرفتم»
+ * قدم «پایان»: فهرست کلمات و دکمه ثابت «همه را یاد گرفتم»
  * addCount: تعداد کلماتی که هنوز در جعبه نیستند
  * onLearnedAll: افزودن کلمات به جعبه ۱
  */
@@ -15,32 +15,49 @@ export default function FinishModule({ words, addCount = 0, onLearnedAll }) {
     if (words.length === 0) return <ModuleEmpty />;
 
     return (
-        <ScrollView contentContainerStyle={styles.root}>
-            <Text style={styles.title}>کلمات این دسته</Text>
-
-            {words.map((w) => (
-                <View key={w.id} style={styles.row}>
-                    <SpeakButton text={w.en} size={16} />
-                    <Text style={styles.en}>{w.en}</Text>
-                    <Text style={styles.fa}>{w.fa}</Text>
-                </View>
-            ))}
-
-            <Button
-                title="همه را یاد گرفتم"
-                disabled={addCount === 0}
-                onPress={onLearnedAll}
-                style={styles.cta}
+        <View style={styles.screen}>
+            <FlatList
+                style={styles.list}
+                contentContainerStyle={styles.root}
+                data={words}
+                keyExtractor={(word) => String(word.id)}
+                ListHeaderComponent={<Text style={styles.title}>کلمات این دسته</Text>}
+                renderItem={({ item: word }) => (
+                    <View style={styles.row}>
+                        <SpeakButton text={word.en} size={16} />
+                        <Text style={styles.en}>{word.en}</Text>
+                        <Text style={styles.fa}>{word.fa}</Text>
+                    </View>
+                )}
             />
-            {addCount === 0 ? (
-                <Text style={styles.note}>همه این کلمات قبلاً در جعبه‌ها هستند</Text>
-            ) : null}
-        </ScrollView>
+
+            <View style={styles.footer}>
+                {addCount === 0 ? (
+                    <Text style={styles.note}>همه این کلمات از قبل در جعبه‌های حافظه وجود دارند!</Text>
+                ) : null}
+                <Button
+                    title="همه را یاد گرفتم"
+                    disabled={addCount === 0}
+                    onPress={onLearnedAll}
+                />
+            </View>
+        </View>
     );
 }
 
 const styles = StyleSheet.create({
+    screen: { flex: 1 },
+    list: { flex: 1 },
     root: { padding: 20, gap: 8 },
+    footer: {
+        paddingHorizontal: 20,
+        paddingTop: 12,
+        paddingBottom: 4,
+        gap: 8,
+        backgroundColor: colors.bg,
+        borderTopWidth: StyleSheet.hairlineWidth,
+        borderTopColor: colors.border,
+    },
     title: { fontSize: 20, fontWeight: '800', color: colors.text, textAlign: 'center', marginBottom: 8 },
     row: {
         flexDirection: 'row',
@@ -53,6 +70,5 @@ const styles = StyleSheet.create({
     },
     en: { flex: 1, fontSize: 17, fontWeight: '700', color: colors.text, textAlign: 'left' },
     fa: { flex: 1, fontSize: 15, color: colors.sub, textAlign: 'right', writingDirection: 'rtl' },
-    cta: { marginTop: 16 },
     note: { fontSize: 13, color: colors.sub, textAlign: 'center' },
 });

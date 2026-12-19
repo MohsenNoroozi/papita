@@ -19,7 +19,7 @@ import { colors } from '@/theme';
 
 import { stopSpeaking } from '@/speech';
 import { useSettings } from '@/context/SettingsContext';
-import FloatingBar from '@/components/FloatingBar';
+import FloatingBar, { useFloatingBarSpace } from '@/components/FloatingBar';
 
 /**
  * قدم‌های صفحه یادگیری. هر Component این props را می‌گیرد:
@@ -49,6 +49,7 @@ export default function LearnSession({ words, title = 'یادگیری', onDone }
     const { progress, addToBox1 } = useProgress();
     const { words: pool } = useCatalog();
     const { autoSpeak, setAutoSpeak } = useSettings();
+    const barSpace = useFloatingBarSpace();
     const [excluded, setExcluded] = useState(() => new Set());
     const [current, setCurrent] = useState(0);
     const [done, setDone] = useState(() => new Set());
@@ -113,7 +114,13 @@ export default function LearnSession({ words, title = 'یادگیری', onDone }
             disabled: current === 0,
             onPress: () => setCurrent(current - 1),
         },
-        { key: 'restart', icon: 'refresh-outline', label: 'تکرار مرحله', onPress: () => restart(step.key) },
+        {
+            key: 'restart',
+            icon: 'refresh-outline',
+            label: 'تکرار مرحله',
+            disabled: step.key === 'finish',
+            onPress: () => restart(step.key),
+        },
         {
             key: 'sound',
             icon: autoSpeak ? 'volume-high-outline' : 'volume-mute-outline',
@@ -136,21 +143,23 @@ export default function LearnSession({ words, title = 'یادگیری', onDone }
         <SafeAreaView style={styles.screen} edges={['top']}>
             <ScreenHeader title={title} />
 
-            <Stepper steps={STEPS} current={current} done={done} onChange={setCurrent}>
-                <Component
-                    key={`${step.key}:${wordsKey}:${runs[step.key] ?? 0}`}
-                    words={active}
-                    pool={pool}
-                    onPrev={current > 0 ? () => setCurrent(current - 1) : undefined}
-                    onNext={current < STEPS.length - 1 ? () => setCurrent(current + 1) : undefined}
-                    onComplete={() => markDone(step.key)}
-                    onRestart={() => restart(step.key)}
-                    saved={saves.current[step.key]}
-                    onSave={v => saves.current[step.key] = v}
-                    addCount={toAdd.length}
-                    onLearnedAll={addAll}
-                />
-            </Stepper>
+            <View style={[styles.content, { paddingBottom: barSpace + 8 }]}>
+                <Stepper steps={STEPS} current={current} done={done} onChange={setCurrent}>
+                    <Component
+                        key={`${step.key}:${wordsKey}:${runs[step.key] ?? 0}`}
+                        words={active}
+                        pool={pool}
+                        onPrev={current > 0 ? () => setCurrent(current - 1) : undefined}
+                        onNext={current < STEPS.length - 1 ? () => setCurrent(current + 1) : undefined}
+                        onComplete={() => markDone(step.key)}
+                        onRestart={() => restart(step.key)}
+                        saved={saves.current[step.key]}
+                        onSave={v => saves.current[step.key] = v}
+                        addCount={toAdd.length}
+                        onLearnedAll={addAll}
+                    />
+                </Stepper>
+            </View>
 
             <FloatingBar items={barItems} />
 
@@ -194,6 +203,7 @@ export default function LearnSession({ words, title = 'یادگیری', onDone }
 
 const styles = StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.bg },
+    content: { flex: 1 },
     footer: { padding: 20, paddingTop: 8 },
     editInfo: {
         flexDirection: 'row',

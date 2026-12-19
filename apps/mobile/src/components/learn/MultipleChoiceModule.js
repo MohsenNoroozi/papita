@@ -7,9 +7,10 @@ import { useSettings } from '@/context/SettingsContext';
 import { shuffle } from '@/leitner';
 import { speak, stopSpeaking } from '@/speech';
 import { colors } from '@/theme';
-import StepResult from './StepResult';
+import StepResult, { resultStats } from './StepResult';
+import useQuestionedWords from './useQuestionedWords';
 import SwipeCards from './SwipeCards';
-import { ModuleEmpty, ResultActions } from './shared';
+import { ModuleEmpty } from './shared';
 
 // گزینه‌های غلط: اول از کلمات همین دسته، بعد از pool (کل کاتالوگ)
 function makeItem(word, words, pool) {
@@ -42,6 +43,7 @@ export default function MultipleChoiceModule({words, pool = [], saved, onSave, o
     const last = useRef(saved?.last ?? -1); // اندیس آخرین کارتی که درست جواب داده شد
     // بازگشت: یک کارت بعد از آخرین جواب درست (یا صفحه پایانی)
     const [index, setIndex] = useState(() => Math.min(last.current + 1, items.length));
+    const { questioned, visit } = useQuestionedWords(items, index, saved);
     const [wrongOpt, setWrongOpt] = useState(null); // گزینه غلطِ انتخاب‌شده (چند لحظه نمایش داده می‌شود)
     const hasMoved = useRef(false); // تا اولین تغییر کارت، تلفظ خودکار نداریم
     const timer = useRef(null);
@@ -60,8 +62,8 @@ export default function MultipleChoiceModule({words, pool = [], saved, onSave, o
     );
 
     useEffect(() => {
-        onSaveRef.current?.({ items, solved: [...solved], missed, last: last.current });
-    }, [items, solved, missed]);
+        onSaveRef.current?.({ items, solved: [...solved], missed, questioned: [...questioned], last: last.current });
+    }, [items, solved, missed, questioned]);
 
     useEffect(() => {
         if (complete) onComplete?.();
@@ -83,6 +85,7 @@ export default function MultipleChoiceModule({words, pool = [], saved, onSave, o
         timer.current = null;
         hasMoved.current = true;
         setWrongOpt(null);
+        visit(i);
         setIndex(i);
     };
 
@@ -119,28 +122,14 @@ export default function MultipleChoiceModule({words, pool = [], saved, onSave, o
     };
 
     const firstTry = items.filter((it) => solved.has(it.word.id) && !missed.includes(it.word.id)).length;
-    const resultLines = [];
-    if (solved.size === total) {
-        resultLines.push('همه کلمات را درست جواب دادی');
-    } else {
-        resultLines.push(`${solved.size} از ${total} کلمه را درست جواب دادی`);
-    }
-    if (firstTry === total) {
-        resultLines.length = 0;
-        resultLines.push('همه کلمات را بار اول درست جواب دادی');
-    } else if (firstTry > 0) {
-        resultLines.push(`${firstTry} از ${total} کلمه را بار اول درست جواب دادی`);
-    }
+    const stats = resultStats(total, firstTry, missed.length, questioned.size);
 
     return (
         <View style={styles.flex}>
             <ScrollView style={styles.flex} contentContainerStyle={styles.root}>
                 <SwipeCards ref={cards} count={total + 1} dotCount={total} index={index} onChange={go}>
                     {isResult ? (
-                        <StepResult
-                            complete={complete}
-                            lines={resultLines}
-                        />
+                        <StepResult complete={complete} onNext={onNext} onRestart={onRestart} stats={stats} />
                     ) : (
                         <>
                             <Text style={styles.question}>معنی این کلمه کدام است؟</Text>
@@ -193,7 +182,6 @@ export default function MultipleChoiceModule({words, pool = [], saved, onSave, o
                         </>
                     )}
                 </SwipeCards>
-                {isResult ? <ResultActions onNext={onNext} onRestart={onRestart} /> : null}
             </ScrollView>
 
         </View>
@@ -204,19 +192,19 @@ const styles = StyleSheet.create({
     flex: { flex: 1 },
     root: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 4 },
     question: { fontSize: 16, color: colors.sub, textAlign: 'center' },
-    promptRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 12 },
-    prompt: { fontSize: 38, fontWeight: '800', color: colors.text, textAlign: 'center', flexShrink: 1 },
+    promptRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, marginBottom: 24 },
+    prompt: { fontSize: 36, fontWeight: '800', color: colors.text, textAlign: 'center', flexShrink: 1 },
     options: { gap: 4 },
     option: {
         backgroundColor: colors.bg,
-        borderRadius: 18,
-        paddingVertical: 18,
+        borderRadius: 16,
+        paddingVertical: 16,
         paddingHorizontal: 16,
         borderWidth: 2,
         borderColor: 'transparent',
     },
     mark: { position: 'absolute', left: 14, top: '50%' },
-    optionText: { fontSize: 20, fontWeight: '600', color: colors.text, textAlign: 'center' },
+    optionText: { fontSize: 16, fontWeight: '600', color: colors.text, textAlign: 'center' },
     optCorrect: { backgroundColor: colors.successSoft, borderColor: colors.success },
     optWrong: { backgroundColor: colors.dangerSoft, borderColor: colors.danger },
     optDim: { opacity: 0.45 },

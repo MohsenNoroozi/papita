@@ -35,11 +35,11 @@ export default function Stepper({ steps, current, done = new Set(), onChange, ch
                                 <View
                                     style={[
                                         styles.circle,
-                                        isDone && styles.circleDone,
                                         active && styles.circleActive,
+                                        isDone && styles.circleDone,
                                     ]}
                                 >
-                                    {isDone && !active ? (
+                                    {isDone ? (
                                         <Ionicons name="checkmark" size={16} color="#FFFFFF" />
                                     ) : (
                                         <Text style={[styles.num, active && styles.numOn]}>{i + 1}</Text>

@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Text from '@/components/AppText';
-import { Ionicons } from '@expo/vector-icons';
+import RoundIconButton from '@/components/RoundIconButton';
+import MicButton from '@/components/mediaQuiz/MicButton';
 import {
     ExpoSpeechRecognitionModule,
     speechRecognitionSupported,
@@ -13,9 +14,10 @@ import { shuffle } from '@/leitner';
 import { speak, stopSpeaking } from '@/speech';
 import { colors } from '@/theme';
 import Button from '@/components/Button';
-import StepResult from './StepResult';
+import StepResult, { resultStats } from './StepResult';
+import useQuestionedWords from './useQuestionedWords';
 import SwipeCards from './SwipeCards';
-import { ModuleEmpty, ResultActions } from './shared';
+import { ModuleEmpty } from './shared';
 
 // پنل دیباگ روی صفحه (لاگ رویدادها + دکمه‌های تغییر تنظیمات). بعد از پیدا کردن بهترین حالت false کن.
 const DEBUG = false;
@@ -76,7 +78,11 @@ export default function SpeakingModule({ words, saved, onSave, onComplete, onNex
     const last = useRef(saved?.last ?? -1); // اندیس آخرین کارت حل‌شده
     // بازگشت: یک کارت بعد از آخرین جواب درست (یا صفحه پایانی)
     const [index, setIndex] = useState(() => Math.min(last.current + 1, items.length));
+    const { questioned, visit } = useQuestionedWords(items, index, saved);
     const [status, setStatus] = useState('idle'); // idle | correct | wrong
+    const [hintVisible, setHintVisible] = useState(false);
+    const hintDisplayTimer = useRef(null);
+    const hintVersion = useRef(0);
     const [listening, setListening] = useState(false); // درخواست شروع داده شد
     const [ready, setReady] = useState(false); // میکروفون واقعاً شروع به ضبط کرده (audiostart)
     const [heard, setHeard] = useState(''); // آخرین چیزی که شنیده شد
@@ -100,13 +106,12 @@ export default function SpeakingModule({ words, saved, onSave, onComplete, onNex
     const current = isResult ? null : items[index];
     const wid = current?.word.id;
     const isSolved = !!current && solved.has(wid);
-    const idle = !!current && status === 'idle' && !isSolved;
+    const idle = !!current && status === 'idle' && !isSolved && !hintVisible;
 
     // آخرین مقدارها برای هندلرهای رویداد
     const latest = useRef({});
     latest.current = { current, wid, idle, index, total, solved, autoSpeak };
 
-    const markMissed = () => setMissed((m) => (m.includes(wid) ? m : [...m, wid]));
 
     const clearListenTimer = () => {
         clearTimeout(listenTimer.current);
@@ -276,6 +281,8 @@ export default function SpeakingModule({ words, saved, onSave, onComplete, onNex
             clearTimeout(timer.current);
             clearTimeout(listenTimer.current);
             clearTimeout(hintTimer.current);
+            clearTimeout(hintDisplayTimer.current);
+            hintVersion.current += 1;
             stopSpeaking();
             try {
                 ExpoSpeechRecognitionModule.abort();
@@ -285,8 +292,8 @@ export default function SpeakingModule({ words, saved, onSave, onComplete, onNex
     );
 
     useEffect(() => {
-        onSaveRef.current?.({ items, solved: [...solved], missed, last: last.current });
-    }, [items, solved, missed]);
+        onSaveRef.current?.({ items, solved: [...solved], missed, questioned: [...questioned], last: last.current });
+    }, [items, solved, missed, questioned]);
 
     useEffect(() => {
         if (complete) onComplete?.();
@@ -297,6 +304,10 @@ export default function SpeakingModule({ words, saved, onSave, onComplete, onNex
 
     // رفتن به کارت دیگر: وضعیت کارت قبلی پاک می‌شود
     const go = (i) => {
+        hintVersion.current += 1;
+        clearTimeout(hintDisplayTimer.current);
+        if (hintVisible) stopSpeaking();
+        setHintVisible(false);
         clearTimeout(timer.current);
         timer.current = null;
         clearListenTimer();
@@ -310,6 +321,7 @@ export default function SpeakingModule({ words, saved, onSave, onComplete, onNex
         setHeard('');
         setNote('');
         setStatus('idle');
+        visit(i);
         setIndex(i);
     };
 
@@ -358,6 +370,24 @@ export default function SpeakingModule({ words, saved, onSave, onComplete, onNex
         } catch {}
     };
 
+    const showHint = () => {
+        if (!idle || listening || !current) return;
+        const version = ++hintVersion.current;
+        clearTimeout(hintDisplayTimer.current);
+        setHeard('');
+        setNote('');
+        setHintVisible(true);
+        setMissed((prev) => prev.includes(current.word.id) ? prev : [...prev, current.word.id]);
+        speak(current.word.en, {
+            onEnd: () => {
+                if (version !== hintVersion.current) return;
+                hintDisplayTimer.current = setTimeout(() => {
+                    if (version === hintVersion.current) setHintVisible(false);
+                }, 300);
+            },
+        });
+    };
+
     const toggleMic = () => (listening ? stopListening() : startListening());
 
     // بعد از جواب غلط: دوباره امتحان
@@ -367,44 +397,25 @@ export default function SpeakingModule({ words, saved, onSave, onComplete, onNex
         setNote('');
     };
 
-    // رد کردن (مثلاً جایی که نمی‌شود صحبت کرد): کلمه نیازمند تمرین حساب می‌شود
-    const skip = () => {
-        if (!idle) return;
-        if (speechRecognitionSupported) markMissed();
-        cards.current?.goTo(index + 1);
-    };
-
     const continueAfterWrong = () => cards.current?.goTo(index + 1);
 
     const toggleOpt = (k) => setOpt((o) => ({ ...o, [k]: !o[k] }));
 
     const firstTry = items.filter((it) => solved.has(it.word.id) && !missed.includes(it.word.id)).length;
-    const unsolvedWords = items.filter((it) => !solved.has(it.word.id)).map((it) => it.word);
-    const missedWords = items.filter((it) => missed.includes(it.word.id)).map((it) => it.word);
 
     let content;
     if (isResult) {
         content = (
-            <StepResult
-                complete={complete}
-                lines={[
-                    `${solved.size} از ${total} کلمه را درست تلفظ کردی`,
-                    `${firstTry} از ${total} کلمه را بار اول درست تلفظ کردی`,
-                ]}
-                sections={[
-                    { title: 'هنوز درست تلفظ نکرده‌ای', words: unsolvedWords },
-                    { title: 'نیاز به تمرین بیشتر', words: missedWords },
-                ]}
-            />
+            <StepResult complete={complete} onNext={onNext} onRestart={onRestart} stats={resultStats(total, firstTry, missed.length, questioned.size)} />
         );
     } else {
         // کارت حل‌شده با رفت‌وبرگشت، پاسخ درست را نشان می‌دهد
         const shownStatus = isSolved ? 'correct' : status;
-        const showAnswer = isSolved || status === 'correct' || status === 'wrong';
+        const showAnswer = isSolved || status === 'correct' || status === 'wrong' || hintVisible;
 
         content = (
             <>
-                <Text style={styles.question}>این کلمه را به انگلیسی بگو</Text>
+                <Text style={styles.question}>این کلمه را به انگلیسی بگو.</Text>
 
                 <View style={styles.faBox}>
                     <Text style={styles.fa}>{current.word.fa}</Text>
@@ -417,8 +428,8 @@ export default function SpeakingModule({ words, saved, onSave, onComplete, onNex
                         shownStatus === 'wrong' && styles.answerWrong,
                     ]}
                 >
-                    {isSolved || status === 'correct' ? (
-                        <Text style={styles.answerText}>{current.word.en}</Text>
+                    {isSolved || status === 'correct' || hintVisible ? (
+                        <Text style={[styles.answerText, hintVisible && styles.hintText]}>{current.word.en}</Text>
                     ) : heard ? (
                         <Text style={[styles.heardText, status === 'wrong' && styles.heardWrong]}>{heard}</Text>
                     ) : (
@@ -444,28 +455,23 @@ export default function SpeakingModule({ words, saved, onSave, onComplete, onNex
                     <>
                         {!!note && !showAnswer ? <Text style={styles.note}>{note}</Text> : null}
 
-                        <View style={styles.micWrap}>
-                            <Pressable
-                                onPress={toggleMic}
+                        <View style={styles.controls}>
+                            <RoundIconButton
+                                style={styles.hintButton}
+                                icon="bulb-outline"
+                                size={52}
+                                filled={hintVisible}
+                                disabled={!idle || listening}
+                                onPress={showHint}
+                                accessibilityLabel="راهنما"
+                            />
+                            <MicButton
+                                listening={listening}
+                                ready={ready}
                                 disabled={!idle || !speechRecognitionSupported}
-                                accessibilityRole="button"
-                                accessibilityLabel={listening ? 'توقف' : 'شروع تلفظ'}
-                                style={({ pressed }) => [
-                                    styles.mic,
-                                    listening && styles.micOn,
-                                    (!idle || !speechRecognitionSupported) && styles.micOff,
-                                    pressed && { opacity: 0.85, transform: [{ scale: 0.96 }] },
-                                ]}
-                            >
-                                <Ionicons
-                                    name={listening ? 'stop' : 'mic'}
-                                    size={34}
-                                    color={listening ? '#FFFFFF' : colors.primary}
-                                />
-                            </Pressable>
+                                onPress={toggleMic}
+                            />
                         </View>
-
-                        <Button title="رد کردن" variant="ghost" disabled={!idle} onPress={skip} />
                     </>
                 )}
             </>
@@ -478,7 +484,6 @@ export default function SpeakingModule({ words, saved, onSave, onComplete, onNex
                 <SwipeCards ref={cards} count={total + 1} dotCount={total} index={index} onChange={go}>
                     {content}
                 </SwipeCards>
-                {isResult ? <ResultActions onNext={onNext} onRestart={onRestart} /> : null}
             </ScrollView>
 
             {DEBUG ? (
@@ -525,17 +530,9 @@ const styles = StyleSheet.create({
     placeholder: { fontSize: 15, color: colors.sub, textAlign: 'center' },
     answer: { fontSize: 18, fontWeight: '800', color: colors.danger, textAlign: 'center', writingDirection: 'ltr' },
     note: { fontSize: 14, color: colors.danger, textAlign: 'center' },
-    micWrap: { alignItems: 'center', marginVertical: 8 },
-    mic: {
-        width: 84,
-        height: 84,
-        borderRadius: 42,
-        backgroundColor: colors.primarySoft,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    micOn: { backgroundColor: colors.danger },
-    micOff: { opacity: 0.4 },
+    hintText: { color: colors.primary },
+    controls: { direction: 'ltr', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+    hintButton: { position: 'absolute', left: 8, zIndex: 1 },
 
     // پنل دیباگ
     dbgPanel: { padding: 8, backgroundColor: '#000000cc' },

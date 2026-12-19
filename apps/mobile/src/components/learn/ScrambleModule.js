@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Text from '@/components/AppText';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -7,9 +7,10 @@ import { useSettings } from '@/context/SettingsContext';
 import { shuffle } from '@/leitner';
 import { speak, stopSpeaking } from '@/speech';
 import { colors } from '@/theme';
-import StepResult from './StepResult';
+import StepResult, { resultStats } from './StepResult';
+import useQuestionedWords from './useQuestionedWords';
 import SwipeCards from './SwipeCards';
-import { ModuleEmpty, ResultActions } from './shared';
+import { ModuleEmpty } from './shared';
 
 // ردیف‌های کیبورد (QWERTY)
 const KEY_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
@@ -29,6 +30,9 @@ const makeItem = (word) => ({ id: Math.random().toString(36).slice(2), word });
  */
 export default function ScrambleModule({ words, saved, onSave, onComplete, onNext, onRestart }) {
     const { autoSpeak } = useSettings();
+    const { height } = useWindowDimensions();
+    const compact = height < 700;
+    const short = height < 520;
     const onSaveRef = useRef(onSave);
     onSaveRef.current = onSave;
 
@@ -38,6 +42,7 @@ export default function ScrambleModule({ words, saved, onSave, onComplete, onNex
     const last = useRef(saved?.last ?? -1); // اندیس آخرین کارت حل‌شده
     // بازگشت: یک کارت بعد از آخرین جواب درست (یا صفحه پایانی)
     const [index, setIndex] = useState(() => Math.min(last.current + 1, items.length));
+    const { questioned, visit } = useQuestionedWords(items, index, saved);
     const [placed, setPlaced] = useState([]); // حروفی که تا الان زده شده (به ترتیب)
     const [status, setStatus] = useState('idle'); // idle | correct | wrong | revealed
     const timer = useRef(null);
@@ -56,8 +61,8 @@ export default function ScrambleModule({ words, saved, onSave, onComplete, onNex
     );
 
     useEffect(() => {
-        onSaveRef.current?.({ items, solved: [...solved], missed, last: last.current });
-    }, [items, solved, missed]);
+        onSaveRef.current?.({ items, solved: [...solved], missed, questioned: [...questioned], last: last.current });
+    }, [items, solved, missed, questioned]);
 
     useEffect(() => {
         if (complete) onComplete?.();
@@ -72,6 +77,7 @@ export default function ScrambleModule({ words, saved, onSave, onComplete, onNex
         timer.current = null;
         setPlaced([]);
         setStatus('idle');
+        visit(i);
         setIndex(i);
     };
 
@@ -147,24 +153,12 @@ export default function ScrambleModule({ words, saved, onSave, onComplete, onNex
     };
 
     const firstTry = items.filter((it) => solved.has(it.word.id) && !missed.includes(it.word.id)).length;
-    const unsolvedWords = items.filter((it) => !solved.has(it.word.id)).map((it) => it.word);
-    const missedWords = items.filter((it) => missed.includes(it.word.id)).map((it) => it.word);
 
     let content;
     let keyboard = null;
     if (isResult) {
         content = (
-            <StepResult
-                complete={complete}
-                lines={[
-                    `${solved.size} از ${total} کلمه را درست چیدی`,
-                    `${firstTry} از ${total} کلمه را بار اول درست چیدی`,
-                ]}
-                sections={[
-                    { title: 'هنوز درست نچیده‌ای', words: unsolvedWords },
-                    { title: 'نیاز به تمرین بیشتر', words: missedWords },
-                ]}
-            />
+            <StepResult complete={complete} onNext={onNext} onRestart={onRestart} stats={resultStats(total, firstTry, missed.length, questioned.size)} />
         );
     } else {
         // کارت حل‌شده با رفت‌وبرگشت، پاسخ درست را نشان می‌دهد
@@ -206,7 +200,7 @@ export default function ScrambleModule({ words, saved, onSave, onComplete, onNex
 
         content = (
             <>
-                <Text style={styles.question}>حروف را به ترتیب بزن</Text>
+                <Text style={styles.question}>معادل انگلیسی این کلمه چیست؟</Text>
 
                 <Pressable
                     onPress={() => speak(current.word.en)}
@@ -226,7 +220,7 @@ export default function ScrambleModule({ words, saved, onSave, onComplete, onNex
 
         // کیبورد: بیرون از کارت، تمام‌عرض؛ فقط حروف کلمه فعال‌اند
         keyboard = (
-            <View style={styles.keyboard}>
+            <View style={[styles.keyboard, compact && styles.keyboardCompact]}>
                 {KEY_ROWS.map((row, r) => (
                     <View key={row} style={styles.keyRow}>
                         {row.split('').map((ch) => {
@@ -241,6 +235,8 @@ export default function ScrambleModule({ words, saved, onSave, onComplete, onNex
                                     accessibilityLabel={ch}
                                     style={({ pressed }) => [
                                         styles.key,
+                                        compact && styles.keyCompact,
+                                        short && styles.keyShort,
                                         enabled ? styles.keyOn : styles.keyOff,
                                         enabled && pressed && styles.keyPressed,
                                     ]}
@@ -265,6 +261,8 @@ export default function ScrambleModule({ words, saved, onSave, onComplete, onNex
                                 accessibilityLabel="پاک کردن حرف"
                                 style={({ pressed }) => [
                                     styles.key,
+                                    compact && styles.keyCompact,
+                                    short && styles.keyShort,
                                     styles.keyWide,
                                     canErase ? styles.keyDanger : styles.keyOff,
                                     canErase && pressed && styles.keyPressed,
@@ -289,11 +287,15 @@ export default function ScrambleModule({ words, saved, onSave, onComplete, onNex
                         accessibilityLabel="نمایش پاسخ"
                         style={({ pressed }) => [
                             styles.key,
+                            compact && styles.keyCompact,
+                            short && styles.keyShort,
+                            styles.keyAction,
                             idle ? styles.keyOn : styles.keyOff,
                             idle && pressed && styles.keyPressed,
                         ]}
                     >
-                        <Ionicons name="eye-outline" size={26} color={idle ? colors.primary : colors.starEmpty} />
+                        <Ionicons name="eye-outline" size={20} color={idle ? colors.primary : colors.starEmpty} />
+                        <Text style={[styles.actionText, { color: idle ? colors.primary : colors.starEmpty }]}>نمایش پاسخ</Text>
                     </Pressable>
                     <Pressable
                         onPress={clearAll}
@@ -302,11 +304,15 @@ export default function ScrambleModule({ words, saved, onSave, onComplete, onNex
                         accessibilityLabel="پاک کردن همه"
                         style={({ pressed }) => [
                             styles.key,
+                            compact && styles.keyCompact,
+                            short && styles.keyShort,
+                            styles.keyAction,
                             canErase ? styles.keyDanger : styles.keyOff,
                             canErase && pressed && styles.keyPressed,
                         ]}
                     >
-                        <Ionicons name="close" size={26} color={canErase ? colors.danger : colors.starEmpty} />
+                        <Ionicons name="close" size={20} color={canErase ? colors.danger : colors.starEmpty} />
+                        <Text style={[styles.actionText, { color: canErase ? colors.danger : colors.starEmpty }]}>پاک کردن</Text>
                     </Pressable>
                 </View>
             </View>
@@ -319,7 +325,6 @@ export default function ScrambleModule({ words, saved, onSave, onComplete, onNex
                 <SwipeCards ref={cards} count={total + 1} dotCount={total} index={index} onChange={go}>
                     {content}
                 </SwipeCards>
-                {isResult ? <ResultActions onNext={onNext} onRestart={onRestart} /> : null}
             </ScrollView>
             {keyboard}
         </View>
@@ -370,6 +375,11 @@ const styles = StyleSheet.create({
         borderTopWidth: StyleSheet.hairlineWidth * 2,
         borderTopColor: colors.border,
     },
+    keyboardCompact: { gap: 4, paddingTop: 6, paddingBottom: 6 },
+    keyCompact: { height: 38 },
+    keyShort: { height: 30 },
+    keyAction: { flexDirection: 'row', gap: 6, maxWidth: 180 },
+    actionText: { fontSize: 13, fontWeight: '700' },
     keyRow: { flexDirection: 'row', justifyContent: 'center', gap: 4, direction: 'ltr' },
     key: {
         flex: 1,

@@ -66,7 +66,7 @@ export default function ReviewScreen() {
                     <View style={styles.center}>
                         <Text style={styles.emoji}>✅</Text>
                         <Text style={styles.title}>امروز چیزی برای مرور نداری</Text>
-                        <Text style={styles.sub}>از بخش منابع کلمه‌ها را به جعبه ۱ اضافه کن</Text>
+                        <Text style={styles.sub}>از بخش منابع واژه‌ها را به جعبه ۱ اضافه کن</Text>
                         <Button
                             title="رفتن به منابع"
                             onPress={() => router.navigate('/source')}
