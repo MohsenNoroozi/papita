@@ -35,7 +35,6 @@ import {
     SelectValue,
 } from "@/components/ui/select"
 import {
-    Table,
     TableBody,
     TableCell,
     TableHead,
@@ -120,7 +119,7 @@ export function SourcesTable({sources, collections}: {
     const [query, setQuery] = useState("")
     const [addOpen, setAddOpen] = useState(false)
     const [page, setPage] = useState(1)
-    const pageSize = 10
+    const [pageSize, setPageSize] = useState(50)
 
     // نمایش آنی ترتیب جدید؛ بعد از پایان action، داده‌ی سرور (revalidate شده) جایگزین می‌شود
     // و اگر action شکست بخورد خودبه‌خود به ترتیب قبلی برمی‌گردد
@@ -175,8 +174,8 @@ export function SourcesTable({sources, collections}: {
     const collectionItems = [{ value: "all", label: "همه" }, ...collections.map((c) => ({ value: String(c.id), label: c.title }))]
 
     return (
-        <div className="space-y-4">
-            <div className="flex items-center justify-between gap-3">
+        <div className="flex h-full min-h-0 flex-col gap-4">
+            <div className="flex shrink-0 items-center justify-between gap-3">
                 <h1 className="text-2xl font-bold">منابع</h1>
                 <Button onClick={() => setAddOpen(true)}>
                     <HugeiconsIcon icon={Add01Icon} size={18} aria-hidden="true" />
@@ -184,7 +183,7 @@ export function SourcesTable({sources, collections}: {
                 </Button>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
                 <Select
                     items={collectionItems}
                     value={collectionId}
@@ -221,12 +220,12 @@ export function SourcesTable({sources, collections}: {
             </div>
 
             {collectionId === "all" || q !== "" ? (
-                <p className="text-sm text-muted-foreground">
+                <p className="shrink-0 text-sm text-muted-foreground">
                     برای تغییر ترتیب، یک مجموعه را انتخاب کنید و جستجو را پاک کنید.
                 </p>
             ) : null}
 
-            <div className="rounded-2xl border">
+            <div className="min-h-0 flex-1 overflow-auto rounded-2xl border">
                 <DndContext
                     id={dndId}
                     sensors={sensors}
@@ -234,12 +233,12 @@ export function SourcesTable({sources, collections}: {
                     modifiers={[restrictToVerticalAxis]}
                     onDragEnd={handleDragEnd}
                 >
-                    <Table className="table-fixed">
-                        <TableHeader>
+                    <table className="w-full table-fixed caption-bottom text-sm">
+                        <TableHeader className="sticky top-0 z-10 bg-background">
                             <TableRow>
                                 <TableHead className="w-12 text-center"><span className="sr-only">جابه‌جایی</span></TableHead>
                                 <TableHead className="w-20 text-center">ردیف</TableHead>
-                <TableHead>عنوان</TableHead>
+                                <TableHead>عنوان</TableHead>
                                 <TableHead className="w-44">مجموعه</TableHead>
                                 <TableHead className="w-36 text-center">تعداد کلمات</TableHead>
                             </TableRow>
@@ -270,15 +269,39 @@ export function SourcesTable({sources, collections}: {
                                 </SortableContext>
                             )}
                         </TableBody>
-                    </Table>
+                    </table>
                 </DndContext>
             </div>
 
-            <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
                 <span>صفحه {nf.format(currentPage)} از {nf.format(pageCount)} ({nf.format(rows.length)} منبع)</span>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex items-center gap-2">
+                        <span>تعداد در صفحه</span>
+                        <Select
+                            value={String(pageSize)}
+                            onValueChange={(value) => {
+                                const size = Number(value)
+                                if ([10, 25, 50, 100].includes(size)) {
+                                    setPageSize(size)
+                                    setPage(1)
+                                }
+                            }}
+                        >
+                            <SelectTrigger aria-label="تعداد منابع در صفحه" className="w-24">
+                                <SelectValue>{nf.format(pageSize)}</SelectValue>
+                            </SelectTrigger>
+                            <SelectContent>
+                                {[10, 25, 50, 100].map((size) => (
+                                    <SelectItem key={size} value={String(size)}>{nf.format(size)}</SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="flex gap-2">
                     <Button variant="outline" size="sm" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>قبلی</Button>
                     <Button variant="outline" size="sm" disabled={currentPage >= pageCount} onClick={() => setPage(currentPage + 1)}>بعدی</Button>
+                    </div>
                 </div>
             </div>
 

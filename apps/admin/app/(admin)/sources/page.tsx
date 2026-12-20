@@ -41,7 +41,7 @@ export default async function SourcesPage() {
     const collections: CollectionOption[] = collectionsRes.data
 
     return (
-        <div className="p-1">
+        <div className="h-full min-h-0 p-1">
             <SourcesTable sources={sources} collections={collections} />
         </div>
     )
