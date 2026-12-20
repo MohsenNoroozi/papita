@@ -16,6 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { CellEditor, LEVELS } from "@/components/sources/cell-editor"
 import { ConfirmDialog } from "@/components/sources/confirm-dialog"
+import { MergeWordsDialog } from "@/components/words/merge-words-dialog"
 import type { WordDetail, WordListRow, WordsPageData } from "@/lib/data/words"
 import { deleteGlobalWord, loadGlobalWordDetail, removeGlobalWordFromSource, updateGlobalWord } from "@/app/(admin)/words/actions"
 
@@ -35,6 +36,7 @@ export function WordsTable({ initial }: Props) {
   const [detailOpen, setDetailOpen] = useState(false)
   const [loadingDetail, setLoadingDetail] = useState(false)
   const [removedSources, setRemovedSources] = useState<Record<number, number[]>>({})
+  const [mergeTarget, setMergeTarget] = useState<WordListRow | null>(null)
   const rows = initial.rows.map((row) => ({
     ...row,
     sourceCount: Math.max(0, row.sourceCount - (removedSources[row.id]?.length ?? 0)),
@@ -153,7 +155,7 @@ export function WordsTable({ initial }: Props) {
                   </button>
                 </TableHead>
               )}
-              <TableHead className="w-16 text-center">عملیات</TableHead>
+              <TableHead className="w-28 text-center">عملیات</TableHead>
             </TableRow></TableHeader>
             <TableBody>
                 {rows.length ? rows.map(row => <TableRow key={row.id}>
@@ -168,7 +170,12 @@ export function WordsTable({ initial }: Props) {
                     </CellEditor>
                   </TableCell>
                   <TableCell className="w-16 text-center"><Button type="button" variant="ghost" className="w-full min-w-0 truncate px-1" onClick={() => void openWord(row)}>{nf.format(row.sourceCount)}</Button></TableCell>
-                  <TableCell className="w-16 text-center"><ConfirmDialog title="حذف کامل واژه" description={`«${row.en}» از دیتابیس و همهٔ منابع حذف می‌شود.`} confirmLabel="حذف کامل" onConfirm={async () => { const result = await deleteGlobalWord(row.id); if (!result.ok) return toast.error(result.error); toast.success("واژه حذف شد"); router.refresh() }} trigger={<Button type="button" variant="ghost" size="icon-sm" aria-label={`حذف کامل ${row.en}`}><HugeiconsIcon icon={Delete02Icon} size={17} className="text-destructive" aria-hidden="true" /></Button>} /></TableCell>
+                  <TableCell className="w-28 text-center">
+                    <div className="flex items-center justify-center">
+                      <Button type="button" variant="ghost" size="sm" onClick={() => setMergeTarget(row)}>ادغام</Button>
+                      <ConfirmDialog title="حذف کامل واژه" description={`«${row.en}» از دیتابیس و همهٔ منابع حذف می‌شود.`} confirmLabel="حذف کامل" onConfirm={async () => { const result = await deleteGlobalWord(row.id); if (!result.ok) return toast.error(result.error); toast.success("واژه حذف شد"); router.refresh() }} trigger={<Button type="button" variant="ghost" size="icon-sm" aria-label={`حذف کامل ${row.en}`}><HugeiconsIcon icon={Delete02Icon} size={17} className="text-destructive" aria-hidden="true" /></Button>} />
+                    </div>
+                  </TableCell>
                 </TableRow>) : <TableRow><TableCell colSpan={7} className="h-28 text-center text-muted-foreground">{pending ? "در حال بارگذاری..." : "واژه‌ای پیدا نشد"}</TableCell></TableRow>}
             </TableBody>
           </Table>
@@ -197,6 +204,7 @@ export function WordsTable({ initial }: Props) {
         </div>
       </CardContent>
 
+      <MergeWordsDialog key={mergeTarget?.id ?? "closed"} target={mergeTarget} onClose={() => setMergeTarget(null)} onMerged={() => router.refresh()} />
       <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
