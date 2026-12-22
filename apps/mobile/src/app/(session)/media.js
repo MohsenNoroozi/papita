@@ -6,6 +6,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
 import { useSettings } from '@/context/SettingsContext';
+import { useProgress } from '@/context/ProgressContext';
 import useMediaData from '@/hooks/useMediaData';
 import usePhraseSession from '@/hooks/usePhraseSession';
 import { colors } from '@/theme';
@@ -59,6 +60,16 @@ export default function MediaScreen() {
         repeatDelay: mediaRepeatDelay,
     });
     const { activeIndex, playAt, togglePlayAt } = session;
+
+    // ثبت مشاهده عبارت: هر بار که در حال پخش، عبارت فعال عوض شود (تکرار و توقف/ادامه شمرده نمی‌شود)
+    const { recordPhraseView } = useProgress();
+    const lastViewed = useRef(null);
+    useEffect(() => {
+        const phrase = phrases?.[activeIndex];
+        if (!session.playing || !phrase || phrase.isInstruction || lastViewed.current === phrase.id) return;
+        lastViewed.current = phrase.id;
+        recordPhraseView(phrase.id, media.source_id);
+    }, [session.playing, activeIndex, phrases, media, recordPhraseView]);
 
     const [settingsOpen, setSettingsOpen] = useState(false);
     const [popupTop, setPopupTop] = useState(0);

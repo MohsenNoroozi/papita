@@ -3,6 +3,8 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Text from '@/components/AppText';
 import { useSettings } from '@/context/SettingsContext';
 import { shuffle } from '@/leitner';
+import { useProgress } from '@/context/ProgressContext';
+import { WORD_TEST, scoreOf } from '@/lib/score';
 import { speak, stopSpeaking } from '@/speech';
 import { colors } from '@/theme';
 import ProgressBar from '@/components/ProgressBar';
@@ -27,6 +29,7 @@ function makeRounds(words) {
  */
 export default function MatchingModule({ words, saved, onSave, onNext, onRestart, onComplete }) {
     const { autoSpeak } = useSettings();
+    const { recordWordScore } = useProgress();
     const onSaveRef = useRef(onSave);
     onSaveRef.current = onSave;
 
@@ -105,6 +108,9 @@ export default function MatchingModule({ words, saved, onSave, onNext, onRestart
         setSelL(l);
         setSelR(r);
         if (l == null || r == null) return;
+
+        // امتیاز برای واژه انگلیسی انتخاب‌شده ثبت می‌شود
+        recordWordScore(l, WORD_TEST.match, scoreOf(l === r, missed.has(l)));
 
         if (l === r) {
             const m = new Set(matched).add(l);

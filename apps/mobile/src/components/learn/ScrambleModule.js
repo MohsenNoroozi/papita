@@ -5,6 +5,8 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { useSettings } from '@/context/SettingsContext';
 import { shuffle } from '@/leitner';
+import { useProgress } from '@/context/ProgressContext';
+import { WORD_TEST, scoreOf } from '@/lib/score';
 import { speak, stopSpeaking } from '@/speech';
 import { colors } from '@/theme';
 import StepResult, { resultStats } from './StepResult';
@@ -30,6 +32,7 @@ const makeItem = (word) => ({ id: Math.random().toString(36).slice(2), word });
  */
 export default function ScrambleModule({ words, saved, onSave, onComplete, onNext, onRestart }) {
     const { autoSpeak } = useSettings();
+    const { recordWordScore } = useProgress();
     const { height } = useWindowDimensions();
     const compact = height < 700;
     const short = height < 520;
@@ -87,7 +90,11 @@ export default function ScrambleModule({ words, saved, onSave, onComplete, onNex
     const isSolved = !!current && solved.has(wid);
     const idle = !!current && status === 'idle' && !isSolved;
 
-    const markMissed = () => setMissed((m) => (m.includes(wid) ? m : [...m, wid]));
+    // اشتباه یا دیدن پاسخ
+    const markMissed = () => {
+        setMissed((m) => (m.includes(wid) ? m : [...m, wid]));
+        recordWordScore(wid, WORD_TEST.scramble, scoreOf(false));
+    };
 
     // تعداد باقی‌مانده‌ی هر حرف (حروف کلمه منهای حروف زده‌شده)
     const remaining = {};
@@ -102,6 +109,7 @@ export default function ScrambleModule({ words, saved, onSave, onComplete, onNex
 
         if (next.join('') === letters.join('')) {
             const nextSolved = new Set(solved).add(wid);
+            recordWordScore(wid, WORD_TEST.scramble, scoreOf(true, missed.includes(wid)));
             last.current = index;
             setSolved(nextSolved);
             setStatus('correct');

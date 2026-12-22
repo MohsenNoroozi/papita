@@ -1,10 +1,10 @@
-import React from 'react';
+import React, {useEffect} from 'react';
 import {useFonts} from 'expo-font';
 import { View, ActivityIndicator, StyleSheet, I18nManager } from 'react-native';
 import {Stack} from 'expo-router';
 import {AuthProvider, useAuth} from '@/context/AuthContext';
 import {SettingsProvider} from '@/context/SettingsContext';
-import {ProgressProvider} from '@/context/ProgressContext';
+import {ProgressProvider, useProgress} from '@/context/ProgressContext';
 import {CatalogProvider, useCatalog} from '@/context/CatalogContext';
 import {ProfileProvider} from '@/context/ProfileContext';
 import {RefreshProvider} from '@/context/RefreshContext';
@@ -28,6 +28,18 @@ function CatalogGate({children}) {
     );
 }
 
+// منبع هر واژه را به ProgressProvider می‌دهد (کاتالوگ زیرمجموعه آن است)
+function ProgressSourceBridge() {
+    const {words} = useCatalog();
+    const {ready, registerWordSources} = useProgress();
+
+    useEffect(() => {
+        if (ready) registerWordSources(new Map(words.map((w) => [w.id, w.sourceId])));
+    }, [ready, words, registerWordSources]);
+
+    return null;
+}
+
 function Root() {
     const {ready, session} = useAuth();
 
@@ -46,6 +58,7 @@ function Root() {
             <ProgressProvider>
                 <ProfileProvider>
                     <CatalogProvider>
+                        <ProgressSourceBridge/>
                         <RefreshProvider>
                             <CatalogGate>
                                 <Stack screenOptions={{headerShown: false}}>

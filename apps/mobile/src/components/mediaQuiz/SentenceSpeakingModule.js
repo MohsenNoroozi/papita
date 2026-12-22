@@ -7,6 +7,8 @@ import SwipeCards from '@/components/learn/SwipeCards';
 import useSegmentPlayer from '@/hooks/useSegmentPlayer';
 import useSpeechCheck from '@/hooks/useSpeechCheck';
 import { shuffle } from '@/leitner';
+import { useProgress } from '@/context/ProgressContext';
+import { PHRASE_TEST, scoreOf } from '@/lib/score';
 import {
     SPEECH_PASS_SCORE,
     autoAdvanceDelay,
@@ -83,6 +85,8 @@ export default function SentenceSpeakingModule({ sentences }) {
     const advanceTimer = useRef(null);
     const hintTimer = useRef(null);
     const alive = useRef(true);
+    const missed = useRef(new Set()); // جمله‌هایی که اشتباه/راهنما داشته‌اند
+    const { recordPhraseScore } = useProgress();
 
     const { play, stop } = useSegmentPlayer();
 
@@ -93,7 +97,14 @@ export default function SentenceSpeakingModule({ sentences }) {
 
     const match = useCallback((alts) => evaluateSpeech(words, alts).score >= SPEECH_PASS_SCORE, [words]);
 
+    const record = (correct) => {
+        const score = scoreOf(correct, missed.current.has(current.id));
+        recordPhraseScore(current.phraseId, current.sourceId, PHRASE_TEST.speaking, score);
+        if (!correct) missed.current.add(current.id);
+    };
+
     const handleCorrect = () => {
+        record(true);
         setStatus('correct');
         play(current);
         if (index < total - 1) {
@@ -101,7 +112,10 @@ export default function SentenceSpeakingModule({ sentences }) {
         }
     };
 
-    const handleWrong = () => setStatus('wrong');
+    const handleWrong = () => {
+        record(false);
+        setStatus('wrong');
+    };
 
     const speech = useSpeechCheck({
         target: current?.en ?? '',
@@ -129,6 +143,7 @@ export default function SentenceSpeakingModule({ sentences }) {
         stop();
         setStatus('idle');
         setHintVisible(false);
+        missed.current.delete(items[i].id); // برگشت به کارت = تلاش تازه
         setIndex(i);
     };
 
@@ -139,6 +154,7 @@ export default function SentenceSpeakingModule({ sentences }) {
         speech.reset();      // متن شنیده‌شده قبلی پاک شود تا راهنما دیده شود
         setStatus('idle');
         setHintVisible(true);
+        missed.current.add(current.id);
         play(current, {
             onEnd: () => {
                 if (!alive.current) return;

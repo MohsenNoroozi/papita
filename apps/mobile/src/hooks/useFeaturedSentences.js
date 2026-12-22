@@ -24,6 +24,8 @@ const toSentences = (record) => {
                 id: `${media.id}:${phrase.id}:${sentence.id ?? i}`,
                 en: sentence.text,
                 fa: sentence.translations?.fa ?? '',
+                phraseId: phrase.id,
+                sourceId: media.source_id,
                 mediaUrl: url,
                 startMs: phrase.startMs,
                 endMs: phrase.endMs,

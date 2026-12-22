@@ -11,6 +11,8 @@ import {
 
 import { useSettings } from '@/context/SettingsContext';
 import { shuffle } from '@/leitner';
+import { useProgress } from '@/context/ProgressContext';
+import { WORD_TEST, scoreOf } from '@/lib/score';
 import { speak, stopSpeaking } from '@/speech';
 import { colors } from '@/theme';
 import Button from '@/components/Button';
@@ -69,6 +71,7 @@ function isMatch(target, alternatives, extra = []) {
  */
 export default function SpeakingModule({ words, saved, onSave, onComplete, onNext, onRestart }) {
     const { autoSpeak } = useSettings();
+    const { recordWordScore } = useProgress();
     const onSaveRef = useRef(onSave);
     onSaveRef.current = onSave;
 
@@ -110,7 +113,7 @@ export default function SpeakingModule({ words, saved, onSave, onComplete, onNex
 
     // آخرین مقدارها برای هندلرهای رویداد
     const latest = useRef({});
-    latest.current = { current, wid, idle, index, total, solved, autoSpeak };
+    latest.current = { current, wid, idle, index, total, solved, autoSpeak, missed };
 
 
     const clearListenTimer = () => {
@@ -149,6 +152,7 @@ export default function SpeakingModule({ words, saved, onSave, onComplete, onNex
         clearListenTimer();
         clearHint();
         abortRecognition();
+        recordWordScore(cur.word.id, WORD_TEST.speak, scoreOf(true, latest.current.missed.includes(cur.word.id)));
         const nextSolved = new Set(sv).add(cur.word.id);
         last.current = i;
         setSolved(nextSolved);
@@ -171,6 +175,7 @@ export default function SpeakingModule({ words, saved, onSave, onComplete, onNex
         setReady(false);
         setNote('');
         setStatus('wrong');
+        recordWordScore(cur.word.id, WORD_TEST.speak, scoreOf(false));
         setMissed((m) => (m.includes(cur.word.id) ? m : [...m, cur.word.id]));
     };
 

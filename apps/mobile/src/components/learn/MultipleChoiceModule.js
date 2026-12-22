@@ -5,6 +5,8 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { useSettings } from '@/context/SettingsContext';
 import { shuffle } from '@/leitner';
+import { useProgress } from '@/context/ProgressContext';
+import { WORD_TEST, scoreOf } from '@/lib/score';
 import { speak, stopSpeaking } from '@/speech';
 import { colors } from '@/theme';
 import StepResult, { resultStats } from './StepResult';
@@ -34,6 +36,7 @@ function makeItem(word, words, pool) {
  */
 export default function MultipleChoiceModule({words, pool = [], saved, onSave, onComplete, onNext, onRestart}) {
     const { autoSpeak } = useSettings();
+    const { recordWordScore } = useProgress();
     const onSaveRef = useRef(onSave);
     onSaveRef.current = onSave;
 
@@ -94,6 +97,8 @@ export default function MultipleChoiceModule({words, pool = [], saved, onSave, o
     const choose = (opt) => {
         if (!current || solved.has(current.word.id) || timer.current) return;
         const wid = current.word.id;
+
+        recordWordScore(wid, WORD_TEST.choice, scoreOf(opt.id === wid, missed.includes(wid)));
 
         if (opt.id === wid) {
             const nextSolved = new Set(solved).add(wid);

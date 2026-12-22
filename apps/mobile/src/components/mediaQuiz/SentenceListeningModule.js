@@ -5,6 +5,8 @@ import RoundIconButton from '@/components/RoundIconButton';
 import SwipeCards from '@/components/learn/SwipeCards';
 import useSegmentPlayer from '@/hooks/useSegmentPlayer';
 import { shuffle } from '@/leitner';
+import { useProgress } from '@/context/ProgressContext';
+import { PHRASE_TEST, scoreOf } from '@/lib/score';
 import {autoAdvanceDelay, normalizeWord, ordinalFa, splitWords} from '@/lib/sentenceQuiz';
 import { colors } from '@/theme';
 import LockableScrollView from './LockableScrollView';
@@ -46,6 +48,8 @@ export default function SentenceListeningModule({ sentences }) {
     const cards = useRef(null);
     const scrollRef = useRef(null);
     const timer = useRef(null);
+    const missed = useRef(new Set()); // جمله‌هایی که اشتباه/راهنما داشته‌اند
+    const { recordPhraseScore } = useProgress();
 
     const { playing, play, stop } = useSegmentPlayer();
 
@@ -67,8 +71,9 @@ export default function SentenceListeningModule({ sentences }) {
         setPlaced([]);
         setStatus('idle');
         setHintVisible(false);
+        missed.current.delete(items[i].id); // برگشت به کارت = تلاش تازه
         setIndex(i);
-    }, []);
+    }, [items]);
 
     const handlePlacedChange = useCallback(
         (next) => {
@@ -76,6 +81,10 @@ export default function SentenceListeningModule({ sentences }) {
             if (next.length !== current.words.length) return;
 
             const ok = next.every((id, i) => normalizeWord(current.words[Number(id)]) === normalizeWord(current.words[i]));
+            const score = scoreOf(ok, missed.current.has(current.id));
+            recordPhraseScore(current.phraseId, current.sourceId, PHRASE_TEST.listening, score);
+            if (!ok) missed.current.add(current.id);
+
             if (ok) {
                 setStatus('correct');
                 setHintVisible(false);
@@ -91,14 +100,17 @@ export default function SentenceListeningModule({ sentences }) {
                 }, WRONG_FLASH_MS);
             }
         },
-        [current, index, total, play]
+        [current, index, total, play, recordPhraseScore]
     );
 
     const handlePlay = useCallback((rate) => play(current, { rate }), [play, current]);
 
     // هنگام درگ، اسکرول عمودی صفحه قفل می‌شود
     const handleGrab = useCallback((grabbed) => scrollRef.current?.setLocked(grabbed), []);
-    const toggleHint = useCallback(() => setHintVisible(v => !v), []);
+    const toggleHint = useCallback(() => {
+        missed.current.add(current.id);
+        setHintVisible(v => !v);
+    }, [current]);
 
     if (total === 0) return null;
 

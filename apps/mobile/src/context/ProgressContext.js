@@ -3,158 +3,251 @@ import { AppState } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import {
     EPOCH,
-    loadProgress,
-    saveProgress,
+    loadProgressSources,
+    saveProgressSources,
+    loadLegacyProgress,
+    removeLegacyProgress,
+    loadWordSourceIndex,
     loadSeen,
     saveSeen,
     clearSeen,
     loadSync,
     saveOutbox,
+    writeOutbox,
     saveSince,
 } from '@/storage';
+import { createProgressStore, UNKNOWN_SOURCE } from '@/lib/progressStore';
 import { startEntry } from '@/leitner';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SYNC_DELAY_MS = 3000; // چند ثانیه بعد از آخرین تغییر، به سرور فرستاده می‌شود
+const WORD_SCORES = ['q1', 'q2', 'q3', 'q4'];
+const PHRASE_SCORES = ['q1', 'q2'];
 const Ctx = createContext(null);
+
+const outboxKey = (type, id) => `${type === 'word' ? 'w' : 'p'}:${id}`;
+const inBox = (stat) => stat?.box != null;
+const pickScores = (from, names) =>
+    Object.fromEntries(names.filter((n) => from?.[n] != null).map((n) => [n, from[n]]));
+// واژه بیرون از جعبه: box/due ندارد ولی امتیازهایش می‌ماند
+const withoutBox = (stat) => {
+    const { box, due, ...rest } = stat;
+    return rest;
+};
+
+// نمای «فقط واژه‌های داخل جعبه» که بقیه اپ استفاده می‌کند
+function boxedView(store) {
+    const view = {};
+    for (const id of store.ids('word')) {
+        const stat = store.get('word', id);
+        if (inBox(stat)) view[id] = stat;
+    }
+    return view;
+}
+
+// انتقال progress_v1 و outbox_v1 به ساختار جدید (اگر وسط کار قطع شود، دوباره اجرا می‌شود)
+async function migrateLegacy(store, outbox, index) {
+    const legacy = await loadLegacyProgress();
+    if (!legacy) return;
+
+    const add = (id, stat) => {
+        const current = store.get('word', id);
+        if (!current || current.u < stat.u) store.set('word', id, stat, index.get(Number(id)));
+        // همه موارد یک بار ارسال می‌شوند تا سرور هم source_id را بگیرد (u تغییر نمی‌کند)
+        outbox[outboxKey('word', id)] = store.get('word', id).u;
+    };
+
+    for (const [id, e] of Object.entries(legacy.progress)) {
+        add(id, { box: e.box, due: e.due, u: e.u ?? 1 });
+    }
+    for (const [id, ch] of Object.entries(legacy.outbox)) {
+        if (ch.deleted) add(id, { u: ch.u ?? 1 }); // حذف ارسال‌نشده
+    }
+
+    await saveProgressSources(store.flush());
+    await writeOutbox(outbox);
+    await removeLegacyProgress();
+}
 
 export function ProgressProvider({ children }) {
     const [progress, setProgress] = useState({});
     const [seen, setSeen] = useState({});
     const [ready, setReady] = useState(false);
 
-    const ref = useRef({});
+    const storeRef = useRef(createProgressStore());
+    const viewRef = useRef({});
     const seenRef = useRef({});
-    // تغییرات ارسال‌نشده: { [wordId]: {wordId,box,due,u} | {wordId,deleted:true,u} }
+    const indexRef = useRef(new Map()); // wordId → sourceId
     const outboxRef = useRef({});
     const sinceRef = useRef(EPOCH);
     const syncing = useRef(null);
     const timer = useRef(null);
     const syncNowRef = useRef(null);
 
+    const persist = useCallback(() => {
+        saveProgressSources(storeRef.current.flush()).catch((e) => console.warn('save failed', e));
+    }, []);
+
     useEffect(() => {
         (async () => {
-            const [p, s, sy] = await Promise.all([loadProgress(), loadSeen(), loadSync()]);
+            const [sources, s, sy, index] = await Promise.all([
+                loadProgressSources(),
+                loadSeen(),
+                loadSync(),
+                loadWordSourceIndex(),
+            ]);
+            const store = createProgressStore(sources);
+            storeRef.current = store;
             outboxRef.current = sy.outbox;
             sinceRef.current = sy.since;
-
-            // مهاجرت: پیشرفت‌های قدیمی بدون u. با u=1 وارد صف می‌شوند
-            // (اگر سرور نسخه جدیدتری داشته باشد، آن برنده است)
-            let migrated = false;
-            for (const [id, e] of Object.entries(p)) {
-                if (e.u == null) {
-                    p[id] = { ...e, u: 1 };
-                    outboxRef.current[id] = { wordId: Number(id), box: e.box, due: e.due, u: 1 };
-                    migrated = true;
-                }
-            }
-            if (migrated) {
-                saveProgress(p);
-                saveOutbox(outboxRef.current);
+            indexRef.current = index;
+            try {
+                await migrateLegacy(store, outboxRef.current, index);
+            } catch (e) {
+                console.warn('progress migration failed:', e); // داده قدیمی می‌ماند؛ اجرای بعدی دوباره
             }
 
-            ref.current = p;
+            viewRef.current = boxedView(store);
             seenRef.current = s;
-            setProgress(p);
+            setProgress(viewRef.current);
             setSeen(s);
             setReady(true);
         })();
         return () => clearTimeout(timer.current);
     }, []);
 
-    const getProgress = useCallback(() => ref.current, []);
+    const getProgress = useCallback(() => viewRef.current, []);
     const getSeen = useCallback(() => seenRef.current, []);
+    const getWordStat = useCallback((id) => storeRef.current.get('word', id), []);
+    const getPhraseStat = useCallback((id) => storeRef.current.get('phrase', id), []);
 
-    // تنها مسیر تغییر پیشرفت: ذخیره محلی + ثبت در صف ارسال + زمان‌بندی sync
-    // next باید آبجکت تازه باشد؛ ids = شناسه کلمه‌هایی که تغییر کرده‌اند
-    const commit = useCallback((next, ids) => {
-        const now = Date.now();
-        for (const id of ids) {
-            if (next[id]) {
-                next[id] = { ...next[id], u: now };
-                outboxRef.current[id] = {
-                    wordId: Number(id),
-                    box: next[id].box,
-                    due: next[id].due,
-                    u: now,
-                };
-            } else {
-                outboxRef.current[id] = { wordId: Number(id), deleted: true, u: now };
+    /**
+     * تنها مسیر تغییر پیشرفت: ذخیره محلی + ثبت در صف ارسال + زمان‌بندی sync
+     * changes: [{ type: 'word'|'phrase', id, sourceId?, update(old, now) => stat }]
+     * u همیشه همین‌جا به زمان فعلی تغییر می‌کند
+     */
+    const commit = useCallback(
+        (changes) => {
+            if (changes.length === 0) return;
+            const now = Date.now();
+            const store = storeRef.current;
+            let view = viewRef.current;
+            let boxChanged = false;
+
+            for (const { type, id, sourceId, update } of changes) {
+                const old = store.get(type, id);
+                const stat = { ...update(old ?? {}, now), u: now };
+                let sid = sourceId;
+                if (type === 'word') {
+                    const current = store.sourceOf('word', id);
+                    sid = current || indexRef.current.get(Number(id)) || UNKNOWN_SOURCE;
+                }
+                store.set(type, id, stat, sid);
+                outboxRef.current[outboxKey(type, id)] = now;
+
+                if (type !== 'word' || (!inBox(old) && !inBox(stat))) continue;
+                if (view === viewRef.current) view = { ...view };
+                if (inBox(stat)) view[id] = stat;
+                else delete view[id];
+                if (old?.box !== stat.box || old?.due !== stat.due) boxChanged = true;
             }
-        }
-        saveOutbox(outboxRef.current);
-        ref.current = next;
-        setProgress(next);
-        saveProgress(next);
-        clearTimeout(timer.current);
-        timer.current = setTimeout(() => syncNowRef.current?.(), SYNC_DELAY_MS);
-    }, []);
+
+            viewRef.current = view;
+            // ثبت امتیاز/مشاهده چیزی را روی صفحه عوض نمی‌کند، پس رندر اضافه نداریم
+            if (boxChanged) setProgress(view);
+            persist();
+            saveOutbox(outboxRef.current);
+            clearTimeout(timer.current);
+            timer.current = setTimeout(() => syncNowRef.current?.(), SYNC_DELAY_MS);
+        },
+        [persist]
+    );
+
+    const commitWords = useCallback(
+        (ids, update) => commit(ids.map((id) => ({ type: 'word', id, update }))),
+        [commit]
+    );
 
     const setEntry = useCallback(
-        (id, entry) => commit({ ...ref.current, [id]: entry }, [id]),
-        [commit]
+        (id, entry) => commitWords([id], (old) => ({ ...old, ...entry })),
+        [commitWords]
     );
 
     // واژه‌هایی که کاربر می‌داند مستقیماً یادگرفته‌شده ثبت می‌شوند.
     const markMastered = useCallback(
-        (ids) => {
-            const next = { ...ref.current };
-            const changed = [];
-            for (const id of ids) {
-                if (next[id]?.box === 6) continue;
-                next[id] = { box: 6, due: null };
-                changed.push(id);
-            }
-            if (changed.length > 0) commit(next, changed);
-        },
-        [commit]
+        (ids) =>
+            commitWords(
+                ids.filter((id) => viewRef.current[id]?.box !== 6),
+                (old) => ({ ...old, box: 6, due: null })
+            ),
+        [commitWords]
     );
 
     // انتقال کلمه‌ها به جعبه ۱ (کلمه‌هایی که از قبل در جعبه‌اند دست نمی‌خورند)
     const addToBox1 = useCallback(
-        (ids) => {
-            const now = Date.now();
-            const add = {};
-            for (const id of ids) {
-                if (!ref.current[id]) add[id] = startEntry(now);
-            }
-            const added = Object.keys(add);
-            if (added.length > 0) commit({ ...ref.current, ...add }, added);
-        },
-        [commit]
+        (ids) =>
+            commitWords(
+                ids.filter((id) => !viewRef.current[id]),
+                (old, now) => ({ ...old, ...startEntry(now) })
+            ),
+        [commitWords]
     );
 
     // بازگرداندن هر واژه به جعبه ۱، حتی اگر قبلاً در جعبه‌ای دیگر یا جعبه ۵ باشد.
     const resetToBox1 = useCallback(
         (ids) => {
-            const now = Date.now();
-            const next = { ...ref.current };
-            const changed = [];
-            for (const id of ids) {
-                const entry = startEntry(now);
-                if (next[id]?.box === entry.box && next[id]?.due === entry.due) continue;
-                next[id] = entry;
-                changed.push(id);
-            }
-            if (changed.length > 0) commit(next, changed);
+            const entry = startEntry(Date.now());
+            const changed = ids.filter((id) => {
+                const cur = viewRef.current[id];
+                return !(cur?.box === entry.box && cur?.due === entry.due);
+            });
+            commitWords(changed, (old) => ({ ...old, ...entry }));
         },
+        [commitWords]
+    );
+
+    // حذف کلمه‌ها از همه جعبه‌ها (امتیاز آزمون‌ها می‌ماند)
+    const removeFromBoxes = useCallback(
+        (ids) => commitWords(ids.filter((id) => viewRef.current[id]), withoutBox),
+        [commitWords]
+    );
+
+    // test: 'q1'..'q4' (lib/score.js)
+    const recordWordScore = useCallback(
+        (wordId, test, score) => commitWords([wordId], (old) => ({ ...old, [test]: score })),
+        [commitWords]
+    );
+
+    const recordPhraseScore = useCallback(
+        (phraseId, sourceId, test, score) =>
+            commit([{ type: 'phrase', id: phraseId, sourceId, update: (old) => ({ views: 0, ...old, [test]: score }) }]),
         [commit]
     );
 
-    // حذف کلمه‌ها از همه جعبه‌ها
-    const removeFromBoxes = useCallback(
-        (ids) => {
-            const next = { ...ref.current };
-            const removed = [];
-            for (const id of ids) {
-                if (next[id]) {
-                    delete next[id];
-                    removed.push(id);
-                }
-            }
-            if (removed.length > 0) commit(next, removed);
-        },
+    const recordPhraseView = useCallback(
+        (phraseId, sourceId) =>
+            commit([{ type: 'phrase', id: phraseId, sourceId, update: (old) => ({ ...old, views: (old.views ?? 0) + 1 }) }]),
         [commit]
+    );
+
+    // بعد از آماده‌شدن کاتالوگ: واژه‌هایی که منبعشان معلوم نبود به منبع خودشان منتقل می‌شوند
+    const registerWordSources = useCallback(
+        (index) => {
+            indexRef.current = index;
+            const store = storeRef.current;
+            let moved = false;
+            for (const id of store.ids('word')) {
+                if (store.sourceOf('word', id) !== UNKNOWN_SOURCE || !index.get(id)) continue;
+                const stat = store.get('word', id);
+                store.set('word', id, stat, index.get(id));
+                outboxRef.current[outboxKey('word', id)] = stat.u;
+                moved = true;
+            }
+            if (!moved) return;
+            persist();
+            saveOutbox(outboxRef.current);
+        },
+        [persist]
     );
 
     // ثبت اینکه این کلمه‌ها در یک دسته یادگیری به کاربر نشان داده شدند (فقط محلی؛ sync نمی‌شود)
@@ -172,63 +265,125 @@ export function ProgressProvider({ children }) {
 
     // فقط برای تست: همه سررسیدها را n روز جلو می‌آورد
     const shiftDays = useCallback(
-        (days) => {
-            const next = {};
-            for (const [id, e] of Object.entries(ref.current)) {
-                next[id] = { ...e, due: e.due == null ? null : e.due - days * DAY_MS };
-            }
-            commit(next, Object.keys(next));
-        },
-        [commit]
+        (days) =>
+            commitWords(Object.keys(viewRef.current), (old) => ({
+                ...old,
+                due: old.due == null ? null : old.due - days * DAY_MS,
+            })),
+        [commitWords]
     );
 
-    // فقط برای تست: پاک کردن همه پیشرفت‌ها (روی سرور هم پاک می‌شود)
+    // فقط برای تست: پاک کردن همه پیشرفت‌ها و امتیازها (روی سرور هم پاک می‌شود)
     const reset = useCallback(() => {
-        const old = Object.keys(ref.current);
+        const store = storeRef.current;
         seenRef.current = {};
         setSeen({});
         clearSeen();
-        commit({}, old);
+        commit([
+            ...store.ids('word').map((id) => ({ type: 'word', id, update: () => ({}) })),
+            ...store.ids('phrase').map((id) => ({
+                type: 'phrase',
+                id,
+                sourceId: store.sourceOf('phrase', id),
+                update: () => ({ views: 0 }),
+            })),
+        ]);
     }, [commit]);
 
     // ---------- sync با سرور ----------
+    const buildPayload = (sent) => {
+        const store = storeRef.current;
+        const words = [];
+        const phrases = [];
+        for (const key of Object.keys(sent)) {
+            const [kind, id] = key.split(':');
+            const type = kind === 'w' ? 'word' : 'phrase';
+            const stat = store.get(type, id);
+            if (!stat) continue;
+            const base = {
+                sourceId: store.sourceOf(type, id) || null,
+                u: stat.u,
+                clientUpdatedMs: stat.u,
+            };
+            const scores = (names) => Object.fromEntries(names.map((n) => [n, stat[n] ?? null]));
+            if (type === 'word') {
+                words.push({
+                    ...base,
+                    wordId: Number(id),
+                    box: stat.box ?? null,
+                    due: stat.due ?? null,
+                    deleted: !inBox(stat),
+                    ...scores(WORD_SCORES),
+                });
+            } else {
+                phrases.push({ ...base, phraseId: Number(id), views: stat.views ?? 0, ...scores(PHRASE_SCORES) });
+            }
+        }
+        return { words, phrases };
+    };
+
+    // اعمال تغییرات سرور؛ نسخه جدیدتر (u بزرگ‌تر) برنده است
+    const applyRemote = (wordChanges, phraseChanges) => {
+        const store = storeRef.current;
+        let view = viewRef.current;
+
+        for (const c of wordChanges) {
+            const local = store.get('word', c.wordId);
+            if (c.u <= (local?.u ?? 0)) continue;
+            const stat = {
+                ...(c.deleted ? {} : { box: c.box, due: c.due }),
+                ...pickScores(c, WORD_SCORES),
+                u: c.u,
+            };
+            const sid = c.sourceId || store.sourceOf('word', c.wordId) || indexRef.current.get(c.wordId);
+            store.set('word', c.wordId, stat, sid || UNKNOWN_SOURCE);
+
+            if (!inBox(local) && !inBox(stat)) continue;
+            if (view === viewRef.current) view = { ...view };
+            if (inBox(stat)) view[c.wordId] = stat;
+            else delete view[c.wordId];
+        }
+
+        for (const c of phraseChanges) {
+            if (c.u <= (store.get('phrase', c.phraseId)?.u ?? 0)) continue;
+            store.set(
+                'phrase',
+                c.phraseId,
+                { u: c.u, views: c.views ?? 0, ...pickScores(c, PHRASE_SCORES) },
+                c.sourceId ?? undefined
+            );
+        }
+
+        if (view !== viewRef.current) {
+            viewRef.current = view;
+            setProgress(view);
+        }
+        persist();
+    };
+
     const doSync = async () => {
         try {
             const sent = { ...outboxRef.current };
+            const { words, phrases } = buildPayload(sent);
             const { data, error } = await supabase.rpc('sync_progress', {
-                changes: Object.values(sent),
+                changes: words,
+                phrase_changes: phrases,
                 since: sinceRef.current,
             });
             if (error) throw error;
 
-            // اعمال تغییرات سرور؛ نسخه جدیدتر (u بزرگ‌تر) برنده است
-            let next = ref.current;
-            let changed = false;
-            for (const c of data.changes) {
-                const localU = outboxRef.current[c.wordId]?.u ?? next[c.wordId]?.u ?? 0;
-                if (c.u <= localU) continue;
-                if (!changed) {
-                    next = { ...next };
-                    changed = true;
-                }
-                if (c.deleted) delete next[c.wordId];
-                else next[c.wordId] = { box: c.box, due: c.due, u: c.u };
-            }
-            if (changed) {
-                ref.current = next;
-                setProgress(next);
-                saveProgress(next);
-            }
+            applyRemote(data.changes ?? [], data.phraseChanges ?? []);
 
             // فقط مواردی که همان نسخه ارسال‌شده‌اند از صف پاک شوند
-            for (const [id, ch] of Object.entries(sent)) {
-                if (outboxRef.current[id]?.u === ch.u) delete outboxRef.current[id];
+            for (const [key, u] of Object.entries(sent)) {
+                if (outboxRef.current[key] === u) delete outboxRef.current[key];
             }
             saveOutbox(outboxRef.current);
             sinceRef.current = data.nextSince;
             saveSince(data.nextSince);
             return true;
-        } catch {
+        } catch (e) {
+            console.warn('progress sync failed:', e?.message ?? e);
             return false; // آفلاین یا خطا: صف می‌ماند و بعداً ارسال می‌شود
         }
     };
@@ -264,11 +419,17 @@ export function ProgressProvider({ children }) {
                 ready,
                 getProgress,
                 getSeen,
+                getWordStat,
+                getPhraseStat,
                 setEntry,
                 addToBox1,
                 resetToBox1,
                 markMastered,
                 removeFromBoxes,
+                recordWordScore,
+                recordPhraseScore,
+                recordPhraseView,
+                registerWordSources,
                 markSeen,
                 shiftDays,
                 reset,
