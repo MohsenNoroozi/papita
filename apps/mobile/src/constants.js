@@ -7,7 +7,7 @@ export const WORD_TEST = {
 };
 
 export const WORD_TEST_WEIGHTS = {
-    q1: 3,
+    q1: 4,
     q2: 4,
     q3: 7,
     q4: 10,

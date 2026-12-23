@@ -1,20 +1,20 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import React, {useEffect, useRef, useState} from 'react';
+import {Pressable, ScrollView, StyleSheet, View} from 'react-native';
 import Text from '@/components/AppText';
-import { Ionicons } from '@expo/vector-icons';
+import {Ionicons} from '@expo/vector-icons';
 
-import { useSettings } from '@/context/SettingsContext';
-import { shuffle } from '@/leitner';
+import {useSettings} from '@/context/SettingsContext';
+import {shuffle} from '@/leitner';
 import useWordScores from './useWordScores';
-import { WORD_TEST, choiceScore } from '@/lib/score';
+import {WORD_TEST, choiceScore} from '@/lib/score';
 import useAttempts from '@/hooks/useAttempts';
 import ScoreBadge from '@/components/ScoreBadge';
-import { speak, stopSpeaking } from '@/speech';
-import { colors } from '@/theme';
-import StepResult, { resultStats } from './StepResult';
+import {speak, stopSpeaking} from '@/speech';
+import {colors} from '@/theme';
+import StepResult, {resultStats} from './StepResult';
 import useQuestionedWords from './useQuestionedWords';
 import SwipeCards from './SwipeCards';
-import { ModuleEmpty } from './shared';
+import {ModuleEmpty} from './shared';
 
 // گزینه‌های غلط: اول از کلمات همین دسته، بعد از pool (کل کاتالوگ)
 function makeItem(word, words, pool) {
@@ -26,7 +26,7 @@ function makeItem(word, words, pool) {
         seen.add(w.fa);
         others.push(w);
     }
-    return { id: Math.random().toString(36).slice(2), word, options: shuffle([word, ...others]) };
+    return {id: Math.random().toString(36).slice(2), word, options: shuffle([word, ...others])};
 }
 
 /**
@@ -37,8 +37,8 @@ function makeItem(word, words, pool) {
  * saved / onSave: ذخیره پیشرفت تا با رفتن به مرحله دیگر از بین نرود
  */
 export default function MultipleChoiceModule({words, pool = [], saved, onSave, onComplete, onNext, onRestart}) {
-    const { autoSpeak } = useSettings();
-    const { scores, recordScore } = useWordScores(words, WORD_TEST.choice);
+    const {autoSpeak} = useSettings();
+    const {scores, recordScore} = useWordScores(words, WORD_TEST.choice);
     const onSaveRef = useRef(onSave);
     onSaveRef.current = onSave;
 
@@ -48,7 +48,7 @@ export default function MultipleChoiceModule({words, pool = [], saved, onSave, o
     const last = useRef(saved?.last ?? -1); // اندیس آخرین کارتی که درست جواب داده شد
     // بازگشت: یک کارت بعد از آخرین جواب درست (یا صفحه پایانی)
     const [index, setIndex] = useState(() => Math.min(last.current + 1, items.length));
-    const { questioned, visit } = useQuestionedWords(items, index, saved);
+    const {questioned, visit} = useQuestionedWords(items, index, saved);
     const activeId = items[index]?.word.id;
     const attempts = useAttempts(activeId != null && !solved.has(activeId) ? activeId : null, saved);
     const [wrongOpt, setWrongOpt] = useState(null); // گزینه غلطِ انتخاب‌شده (چند لحظه نمایش داده می‌شود)
@@ -69,12 +69,18 @@ export default function MultipleChoiceModule({words, pool = [], saved, onSave, o
     );
 
     useEffect(() => {
-        onSaveRef.current?.({ items, solved: [...solved], missed, questioned: [...questioned], last: last.current, attempts: attempts.data });
+        onSaveRef.current?.({
+            items,
+            solved: [...solved],
+            missed,
+            questioned: [...questioned],
+            last: last.current,
+            attempts: attempts.data
+        });
     }, [items, solved, missed, questioned, attempts]);
 
     useEffect(() => {
         if (complete) onComplete?.();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [complete]);
 
     // تلفظ خودکار کلمه هر کارت (به‌جز کارت اول هنگام ورود به صفحه)
@@ -83,7 +89,7 @@ export default function MultipleChoiceModule({words, pool = [], saved, onSave, o
         if (hasMoved.current && autoSpeak && items[index]) speak(items[index].word.en);
     }, [currentId]);
 
-    if (words.length === 0) return <ModuleEmpty />;
+    if (words.length === 0) return <ModuleEmpty/>;
 
     // رفتن به کارت دیگر (با کشیدن، نقطه‌ها یا خودکار)
     const go = (i) => {
@@ -102,7 +108,7 @@ export default function MultipleChoiceModule({words, pool = [], saved, onSave, o
         const wid = current.word.id;
 
         if (opt.id === wid) {
-            const score = choiceScore({ errors: attempts.get(wid).errors, ms: attempts.elapsed(wid) });
+            const score = choiceScore({errors: attempts.get(wid).errors, ms: attempts.elapsed(wid)});
             recordScore(current.word, score);
             const nextSolved = new Set(solved).add(wid);
             last.current = index;
@@ -138,10 +144,10 @@ export default function MultipleChoiceModule({words, pool = [], saved, onSave, o
             <ScrollView style={styles.flex} contentContainerStyle={styles.root}>
                 <SwipeCards ref={cards} count={total + 1} dotCount={total} index={index} onChange={go}>
                     {isResult ? (
-                        <StepResult complete={complete} onNext={onNext} onRestart={onRestart} stats={stats} />
+                        <StepResult complete={complete} onNext={onNext} onRestart={onRestart} stats={stats}/>
                     ) : (
                         <>
-                            <ScoreBadge score={scores[current.word.id]} />
+                            <ScoreBadge score={scores[current.word.id]}/>
                             <Text style={styles.question}>معنی این کلمه کدام است؟</Text>
                             <View style={styles.promptRow}>
                                 <Text
@@ -199,12 +205,12 @@ export default function MultipleChoiceModule({words, pool = [], saved, onSave, o
 }
 
 const styles = StyleSheet.create({
-    flex: { flex: 1 },
-    root: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 4 },
-    question: { fontSize: 16, color: colors.sub, textAlign: 'center' },
-    promptRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, marginBottom: 24 },
-    prompt: { fontSize: 36, fontWeight: '800', color: colors.text, textAlign: 'center', flexShrink: 1 },
-    options: { gap: 4 },
+    flex: {flex: 1},
+    root: {paddingHorizontal: 20, paddingTop: 4, paddingBottom: 4},
+    question: {fontSize: 16, color: colors.sub, textAlign: 'center'},
+    promptRow: {flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, marginBottom: 24},
+    prompt: {fontSize: 36, fontWeight: '800', color: colors.text, textAlign: 'center', flexShrink: 1},
+    options: {gap: 4},
     option: {
         backgroundColor: colors.bg,
         borderRadius: 16,
@@ -213,9 +219,9 @@ const styles = StyleSheet.create({
         borderWidth: 2,
         borderColor: 'transparent',
     },
-    mark: { position: 'absolute', left: 14, top: '50%' },
-    optionText: { fontSize: 16, fontWeight: '600', color: colors.text, textAlign: 'center' },
-    optCorrect: { backgroundColor: colors.successSoft, borderColor: colors.success },
-    optWrong: { backgroundColor: colors.dangerSoft, borderColor: colors.danger },
-    optDim: { opacity: 0.45 },
+    mark: {position: 'absolute', left: 14, top: '50%'},
+    optionText: {fontSize: 16, fontWeight: '600', color: colors.text, textAlign: 'center'},
+    optCorrect: {backgroundColor: colors.successSoft, borderColor: colors.success},
+    optWrong: {backgroundColor: colors.dangerSoft, borderColor: colors.danger},
+    optDim: {opacity: 0.45},
 });
