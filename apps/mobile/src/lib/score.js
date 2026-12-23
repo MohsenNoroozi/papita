@@ -1,15 +1,17 @@
-// امتیاز آزمون‌ها (۰ تا ۱۰۰). آزمون انجام‌نشده فیلدی ندارد.
-export const WORD_TEST = {
-    choice: 'q1', // یادآوری (۴ گزینه‌ای)
-    match: 'q2', // تطبیق
-    scramble: 'q3', // تثبیت (کلمات درهم)
-    speak: 'q4', // تسلط (تلفظ)
-};
+import { WORD_TEST_WEIGHTS } from '@/constants';
+export { WORD_TEST, PHRASE_TEST } from '@/constants';
 
-export const PHRASE_TEST = {
-    listening: 'q1', // تشخیص جمله
-    speaking: 'q2', // تلفظ جمله
-};
+// آزمون‌های انجام‌نشده در میانگین حساب نمی‌شوند.
+export function wordWeightedScore(stat) {
+    let total = 0;
+    let weights = 0;
+    for (const [field, weight] of Object.entries(WORD_TEST_WEIGHTS)) {
+        if (!Number.isFinite(stat?.[field])) continue;
+        total += stat[field] * weight;
+        weights += weight;
+    }
+    return weights ? Math.round(total / weights) : null;
+}
 
 export const clampScore = (n) => Math.min(100, Math.max(0, Math.round(n)));
 

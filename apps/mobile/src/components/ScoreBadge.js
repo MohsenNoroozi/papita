@@ -1,13 +1,12 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import {StyleSheet, View} from 'react-native';
 import Text from '@/components/AppText';
-import { colors } from '@/theme';
+import {colors} from '@/theme';
 
-// badge خیلی کوچک امتیاز در گوشه کارت
-export default function ScoreBadge({ score, style }) {
-    if (score == null) return null;
+export default function ScoreBadge({score, style, inline = false}) {
+    if (!__DEV__ || score == null) return null;
     return (
-        <View pointerEvents="none" style={[styles.badge, style]}>
+        <View pointerEvents="none" style={[styles.badge, !inline && styles.corner, style]}>
             <Text style={styles.text}>{score}</Text>
         </View>
     );
@@ -15,9 +14,6 @@ export default function ScoreBadge({ score, style }) {
 
 const styles = StyleSheet.create({
     badge: {
-        position: 'absolute',
-        top: 6,
-        left: 6,
         zIndex: 5,
         minWidth: 24,
         paddingHorizontal: 5,
@@ -26,5 +22,6 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         backgroundColor: colors.primarySoft,
     },
-    text: { fontSize: 10, fontWeight: '800', color: colors.primary },
+    corner: {position: 'absolute', top: 6, left: 6},
+    text: {fontSize: 10, fontWeight: '800', color: colors.primary},
 });

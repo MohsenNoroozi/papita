@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Text from '@/components/AppText';
 import { useSettings } from '@/context/SettingsContext';
 import { shuffle } from '@/leitner';
-import { useProgress } from '@/context/ProgressContext';
+import useWordScores from './useWordScores';
 import { WORD_TEST, matchScore } from '@/lib/score';
 import useAttempts from '@/hooks/useAttempts';
 import ScoreBadge from '@/components/ScoreBadge';
@@ -31,7 +31,7 @@ function makeRounds(words) {
  */
 export default function MatchingModule({ words, saved, onSave, onNext, onRestart, onComplete }) {
     const { autoSpeak } = useSettings();
-    const { saveScore } = useProgress();
+    const { scores, recordScore } = useWordScores(words, WORD_TEST.match);
     const onSaveRef = useRef(onSave);
     onSaveRef.current = onSave;
 
@@ -46,7 +46,6 @@ export default function MatchingModule({ words, saved, onSave, onNext, onRestart
     const [finished, setFinished] = useState(saved?.finished ?? false);
     const locked = useRef(false);
     const timer = useRef(null);
-    const [scores, setScores] = useState(() => saved?.scores ?? {}); // امتیاز همین اجرا
     // زمان هر جفت: از جفت درست قبلی (یا شروع دور) تا این جفت
     const segment = `${roundIdx}:${matched.size}`;
     const attempts = useAttempts(finished ? null : segment, saved);
@@ -71,10 +70,9 @@ export default function MatchingModule({ words, saved, onSave, onNext, onRestart
             mistakes,
             missed: [...missed],
             finished: finished || (roundDone && nextIdx >= rounds.length),
-            scores,
             attempts: attempts.data,
         });
-    }, [rounds, roundIdx, matched, mistakes, missed, finished, scores, attempts]);
+    }, [rounds, roundIdx, matched, mistakes, missed, finished, attempts]);
 
     useEffect(() => {
         if (finished) onComplete?.();
@@ -120,8 +118,7 @@ export default function MatchingModule({ words, saved, onSave, onNext, onRestart
         if (l === r) {
             const target = round.find((w) => w.id === l);
             const score = matchScore({ errors: attempts.get(`w${l}`).errors, ms: attempts.elapsed(segment) });
-            saveScore('word_stat', target.sourceId, target.id, WORD_TEST.match, score);
-            setScores((s) => ({ ...s, [target.id]: score }));
+            recordScore(target, score);
             const m = new Set(matched).add(l);
             setMatched(m);
             setSelL(null);

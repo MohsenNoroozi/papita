@@ -9,6 +9,7 @@ import {colors} from '@/theme';
 import BoxStars from './BoxStars';
 import DueBadge from './DueBadge';
 import SpeakButton from './SpeakButton';
+import ScoreBadge from './ScoreBadge';
 
 const EXIT_MS = 150;
 const THRESHOLD = 0.45; // نسبت کشیدن به maxShift برای ثبت عمل
@@ -21,7 +22,7 @@ const COLLAPSE = {
 const WordRow = React.memo(
     function WordRow(
         {
-            id, en, fa, box, status, selected, selecting,
+            id, en, fa, box, status, score, selected, selecting,
             onToggle, onMarkKnown, onMarkUnknown,
             removeOnKnown, removeOnUnknown,
         }) {
@@ -146,7 +147,10 @@ const WordRow = React.memo(
                     >
                         <SpeakButton text={en} size={18}/>
                         <View style={styles.wordCol}>
-                            <Text style={styles.en}>{en}</Text>
+                            <View style={styles.wordTitle}>
+                                <Text style={styles.en}>{en}</Text>
+                                <ScoreBadge score={score} inline />
+                            </View>
                             <BoxStars box={box} size={14} style={styles.stars}/>
                         </View>
                         <View style={styles.faCol}>
@@ -191,6 +195,7 @@ const styles = StyleSheet.create({
     },
     selected: {backgroundColor: colors.primarySoft, borderColor: colors.primary},
     wordCol: {flex: 1, gap: 4},
+    wordTitle: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6},
     en: {fontSize: 18, fontWeight: '700', color: colors.text, textAlign: 'left'},
     stars: {alignSelf: 'flex-start', justifyContent: 'flex-start'},
     faCol: {flex: 1, gap: 4, alignItems: 'flex-end'},

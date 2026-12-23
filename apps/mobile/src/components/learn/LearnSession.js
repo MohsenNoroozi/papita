@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
 import Text from '@/components/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -46,6 +46,12 @@ export const STEPS = [
  * onDone: بعد از افزودن کلمات به جعبه ۱ صدا زده می‌شود
  */
 export default function LearnSession({ words, title = 'یادگیری', onDone }) {
+    const { ready } = useProgress();
+    if (!ready) return <ActivityIndicator />;
+    return <ReadyLearnSession words={words} title={title} onDone={onDone} />;
+}
+
+function ReadyLearnSession({ words, title, onDone }) {
     const { progress, addToBox1 } = useProgress();
     const { words: pool } = useCatalog();
     const { autoSpeak, setAutoSpeak } = useSettings();

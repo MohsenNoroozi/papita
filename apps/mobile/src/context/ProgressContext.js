@@ -75,6 +75,7 @@ export function ProgressProvider({ children }) {
     const [progress, setProgress] = useState({});
     const [seen, setSeen] = useState({});
     const [ready, setReady] = useState(false);
+    const [wordScoreVersion, setWordScoreVersion] = useState(0);
 
     const storeRef = useRef(createProgressStore());
     const viewRef = useRef({});
@@ -86,12 +87,21 @@ export function ProgressProvider({ children }) {
     const timer = useRef(null);
     const syncNowRef = useRef(null);
     const readyRef = useRef(false);
+    const persistenceRef = useRef(Promise.resolve(true));
     const flushRef = useRef(null);
     const queueRef = useRef(null);
     queueRef.current ??= createScoreQueue((items) => flushRef.current(items));
 
     const persist = useCallback(() => {
-        saveProgressSources(storeRef.current.flush()).catch((e) => console.warn('save failed', e));
+        const entries = JSON.parse(JSON.stringify(storeRef.current.flush()));
+        persistenceRef.current = persistenceRef.current.then(() => saveProgressSources(entries)).then(
+            () => true,
+            (e) => {
+                console.warn('save failed', e);
+                return false;
+            }
+        );
+        return persistenceRef.current;
     }, []);
 
     useEffect(() => {
@@ -145,6 +155,7 @@ export function ProgressProvider({ children }) {
             const store = storeRef.current;
             let view = viewRef.current;
             let boxChanged = false;
+            let scoresChanged = false;
 
             for (const { type, id, sourceId, update } of changes) {
                 const old = store.get(type, id);
@@ -156,6 +167,9 @@ export function ProgressProvider({ children }) {
                     sid = current || sourceId || indexRef.current.get(Number(id)) || UNKNOWN_SOURCE;
                 }
                 store.set(type, id, stat, sid);
+                if (type === 'word' && WORD_SCORES.some((field) => old?.[field] !== stat[field])) {
+                    scoresChanged = true;
+                }
                 outboxRef.current[outboxKey(type, id)] = now;
 
                 if (type !== 'word' || (!inBox(old) && !inBox(stat))) continue;
@@ -168,10 +182,12 @@ export function ProgressProvider({ children }) {
             viewRef.current = view;
             // ثبت امتیاز/مشاهده چیزی را روی صفحه عوض نمی‌کند، پس رندر اضافه نداریم
             if (boxChanged) setProgress(view);
-            persist();
+            if (scoresChanged) setWordScoreVersion((v) => v + 1);
+            const saved = persist();
             saveOutbox(outboxRef.current);
             clearTimeout(timer.current);
             timer.current = setTimeout(() => syncNowRef.current?.(), SYNC_DELAY_MS);
+            return saved;
         },
         [persist]
     );
@@ -262,6 +278,23 @@ export function ProgressProvider({ children }) {
             value: field === 'views' ? score : clampScore(score),
         });
     }, []);
+
+    // امتیاز واژه پس از ذخیره محلی از همان وضعیت ذخیره‌شده خوانده می‌شود.
+    const saveWordScore = useCallback(async (sourceId, id, field, score) => {
+        if (!readyRef.current || id == null || !WORD_SCORES.includes(field) || !Number.isFinite(score)) return;
+        const old = storeRef.current.get('word', id)?.[field];
+        const value = clampScore(score);
+        if (old == null || value > old) {
+            const saved = await commit([{
+                type: 'word', id, sourceId,
+                update: (stat) => ({ ...stat, [field]: value }),
+            }]);
+            if (!saved) return;
+        } else if (!(await persistenceRef.current)) {
+            return;
+        }
+        return storeRef.current.get('word', id)?.[field];
+    }, [commit]);
 
     const recordPhraseView = useCallback(
         (phraseId, sourceId) => {
@@ -371,6 +404,7 @@ export function ProgressProvider({ children }) {
     const applyRemote = (wordChanges, phraseChanges) => {
         const store = storeRef.current;
         let view = viewRef.current;
+        let scoresChanged = false;
 
         for (const c of wordChanges) {
             const local = store.get('word', c.wordId);
@@ -382,6 +416,7 @@ export function ProgressProvider({ children }) {
             };
             const sid = c.sourceId || store.sourceOf('word', c.wordId) || indexRef.current.get(c.wordId);
             store.set('word', c.wordId, stat, sid || UNKNOWN_SOURCE);
+            if (WORD_SCORES.some((field) => local?.[field] !== stat[field])) scoresChanged = true;
 
             if (!inBox(local) && !inBox(stat)) continue;
             if (view === viewRef.current) view = { ...view };
@@ -403,6 +438,7 @@ export function ProgressProvider({ children }) {
             viewRef.current = view;
             setProgress(view);
         }
+        if (scoresChanged) setWordScoreVersion((v) => v + 1);
         persist();
     };
 
@@ -442,7 +478,6 @@ export function ProgressProvider({ children }) {
             });
         }
         return syncing.current;
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
     syncNowRef.current = syncNow;
 
@@ -463,6 +498,7 @@ export function ProgressProvider({ children }) {
                 progress,
                 seen,
                 ready,
+                wordScoreVersion,
                 getProgress,
                 getSeen,
                 getWordStat,
@@ -473,6 +509,7 @@ export function ProgressProvider({ children }) {
                 markMastered,
                 removeFromBoxes,
                 saveScore,
+                saveWordScore,
                 recordPhraseView,
                 registerWordSources,
                 markSeen,

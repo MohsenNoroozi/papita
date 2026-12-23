@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { useSettings } from '@/context/SettingsContext';
 import { shuffle } from '@/leitner';
-import { useProgress } from '@/context/ProgressContext';
+import useWordScores from './useWordScores';
 import { WORD_TEST, choiceScore } from '@/lib/score';
 import useAttempts from '@/hooks/useAttempts';
 import ScoreBadge from '@/components/ScoreBadge';
@@ -38,7 +38,7 @@ function makeItem(word, words, pool) {
  */
 export default function MultipleChoiceModule({words, pool = [], saved, onSave, onComplete, onNext, onRestart}) {
     const { autoSpeak } = useSettings();
-    const { saveScore } = useProgress();
+    const { scores, recordScore } = useWordScores(words, WORD_TEST.choice);
     const onSaveRef = useRef(onSave);
     onSaveRef.current = onSave;
 
@@ -49,7 +49,6 @@ export default function MultipleChoiceModule({words, pool = [], saved, onSave, o
     // بازگشت: یک کارت بعد از آخرین جواب درست (یا صفحه پایانی)
     const [index, setIndex] = useState(() => Math.min(last.current + 1, items.length));
     const { questioned, visit } = useQuestionedWords(items, index, saved);
-    const [scores, setScores] = useState(() => saved?.scores ?? {}); // امتیاز همین اجرا
     const activeId = items[index]?.word.id;
     const attempts = useAttempts(activeId != null && !solved.has(activeId) ? activeId : null, saved);
     const [wrongOpt, setWrongOpt] = useState(null); // گزینه غلطِ انتخاب‌شده (چند لحظه نمایش داده می‌شود)
@@ -70,8 +69,8 @@ export default function MultipleChoiceModule({words, pool = [], saved, onSave, o
     );
 
     useEffect(() => {
-        onSaveRef.current?.({ items, solved: [...solved], missed, questioned: [...questioned], last: last.current, scores, attempts: attempts.data });
-    }, [items, solved, missed, questioned, scores, attempts]);
+        onSaveRef.current?.({ items, solved: [...solved], missed, questioned: [...questioned], last: last.current, attempts: attempts.data });
+    }, [items, solved, missed, questioned, attempts]);
 
     useEffect(() => {
         if (complete) onComplete?.();
@@ -82,7 +81,6 @@ export default function MultipleChoiceModule({words, pool = [], saved, onSave, o
     const currentId = items[index]?.id;
     useEffect(() => {
         if (hasMoved.current && autoSpeak && items[index]) speak(items[index].word.en);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [currentId]);
 
     if (words.length === 0) return <ModuleEmpty />;
@@ -105,8 +103,7 @@ export default function MultipleChoiceModule({words, pool = [], saved, onSave, o
 
         if (opt.id === wid) {
             const score = choiceScore({ errors: attempts.get(wid).errors, ms: attempts.elapsed(wid) });
-            saveScore('word_stat', current.word.sourceId, current.word.id, WORD_TEST.choice, score);
-            setScores((s) => ({ ...s, [current.word.id]: score }));
+            recordScore(current.word, score);
             const nextSolved = new Set(solved).add(wid);
             last.current = index;
             setSolved(nextSolved);

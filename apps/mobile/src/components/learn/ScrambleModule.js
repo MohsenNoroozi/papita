@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { useSettings } from '@/context/SettingsContext';
 import { shuffle } from '@/leitner';
-import { useProgress } from '@/context/ProgressContext';
+import useWordScores from './useWordScores';
 import { WORD_TEST, scrambleScore } from '@/lib/score';
 import useAttempts from '@/hooks/useAttempts';
 import ScoreBadge from '@/components/ScoreBadge';
@@ -34,7 +34,7 @@ const makeItem = (word) => ({ id: Math.random().toString(36).slice(2), word });
  */
 export default function ScrambleModule({ words, saved, onSave, onComplete, onNext, onRestart }) {
     const { autoSpeak } = useSettings();
-    const { saveScore } = useProgress();
+    const { scores, recordScore } = useWordScores(words, WORD_TEST.scramble);
     const { height } = useWindowDimensions();
     const compact = height < 700;
     const short = height < 520;
@@ -48,7 +48,6 @@ export default function ScrambleModule({ words, saved, onSave, onComplete, onNex
     // بازگشت: یک کارت بعد از آخرین جواب درست (یا صفحه پایانی)
     const [index, setIndex] = useState(() => Math.min(last.current + 1, items.length));
     const { questioned, visit } = useQuestionedWords(items, index, saved);
-    const [scores, setScores] = useState(() => saved?.scores ?? {}); // امتیاز همین اجرا
     const activeId = items[index]?.word.id;
     const attempts = useAttempts(activeId != null && !solved.has(activeId) ? activeId : null, saved);
     const [placed, setPlaced] = useState([]); // حروفی که تا الان زده شده (به ترتیب)
@@ -69,8 +68,8 @@ export default function ScrambleModule({ words, saved, onSave, onComplete, onNex
     );
 
     useEffect(() => {
-        onSaveRef.current?.({ items, solved: [...solved], missed, questioned: [...questioned], last: last.current, scores, attempts: attempts.data });
-    }, [items, solved, missed, questioned, scores, attempts]);
+        onSaveRef.current?.({ items, solved: [...solved], missed, questioned: [...questioned], last: last.current, attempts: attempts.data });
+    }, [items, solved, missed, questioned, attempts]);
 
     useEffect(() => {
         if (complete) onComplete?.();
@@ -112,8 +111,7 @@ export default function ScrambleModule({ words, saved, onSave, onComplete, onNex
             const nextSolved = new Set(solved).add(wid);
             const { errors, hints } = attempts.get(wid);
             const score = scrambleScore({ errors, hints, ms: attempts.elapsed(wid), length: current.word.en.length });
-            saveScore('word_stat', current.word.sourceId, current.word.id, WORD_TEST.scramble, score);
-            setScores((s) => ({ ...s, [current.word.id]: score }));
+            recordScore(current.word, score);
             last.current = index;
             setSolved(nextSolved);
             setStatus('correct');

@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Animated, Pressable, RefreshControl, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Alert, Animated, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { resolveAvatarUrl } from '@/lib/avatar';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -22,6 +22,7 @@ import { useSettings } from '@/context/SettingsContext';
 import CollapsingHeader from '@/components/CollapsingHeader';
 import MediaRow from '@/components/media/MediaRow';
 import WordRow from '@/components/WordRow';
+import { wordWeightedScore } from '@/lib/score';
 import { colors } from '@/theme';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -43,7 +44,12 @@ export default function SourceScreen() {
     const source = getSource(sourceId);
     const words = useMemo(() => getWordsOfSource(sourceId), [getWordsOfSource, sourceId]);
 
-    const { progress, markMastered, resetToBox1 } = useProgress();
+    const { progress, ready, getWordStat, wordScoreVersion, markMastered, resetToBox1 } = useProgress();
+    const wordScores = useMemo(() => {
+        if (!ready) return new Map();
+        return new Map(words.map(({ id: wordId }) => [wordId, wordWeightedScore(getWordStat(wordId))]));
+        // wordScoreVersion changes when the local word scores change.
+    }, [words, ready, getWordStat, wordScoreVersion]);
     const { deckSize, setDeckSize, level } = useSettings();
     const [tab, setTab] = useState(0);
     const [menuOpen, setMenuOpen] = useState(false);
@@ -163,6 +169,7 @@ export default function SourceScreen() {
             <WordRow
                 id={item.id}
                 en={item.en}
+                score={wordScores.get(item.id)}
                 fa={item.fa}
                 box={item.box}
                 status={item.status}
@@ -175,7 +182,7 @@ export default function SourceScreen() {
                 onToggle={toggle}
             />
         ),
-        [selected, selecting, toggle, markMastered, resetToBox1, removeOnKnown, removeOnUnknown]
+        [selected, selecting, toggle, markMastered, resetToBox1, removeOnKnown, removeOnUnknown, wordScores]
     );
 
     const onSelectTab = useCallback(

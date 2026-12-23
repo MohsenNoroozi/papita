@@ -11,7 +11,7 @@ import {
 
 import { useSettings } from '@/context/SettingsContext';
 import { shuffle } from '@/leitner';
-import { useProgress } from '@/context/ProgressContext';
+import useWordScores from './useWordScores';
 import { WORD_TEST, speakScore } from '@/lib/score';
 import useAttempts from '@/hooks/useAttempts';
 import ScoreBadge from '@/components/ScoreBadge';
@@ -73,7 +73,7 @@ function isMatch(target, alternatives, extra = []) {
  */
 export default function SpeakingModule({ words, saved, onSave, onComplete, onNext, onRestart }) {
     const { autoSpeak } = useSettings();
-    const { saveScore } = useProgress();
+    const { scores, recordScore } = useWordScores(words, WORD_TEST.speak);
     const onSaveRef = useRef(onSave);
     onSaveRef.current = onSave;
 
@@ -84,7 +84,6 @@ export default function SpeakingModule({ words, saved, onSave, onComplete, onNex
     // بازگشت: یک کارت بعد از آخرین جواب درست (یا صفحه پایانی)
     const [index, setIndex] = useState(() => Math.min(last.current + 1, items.length));
     const { questioned, visit } = useQuestionedWords(items, index, saved);
-    const [scores, setScores] = useState(() => saved?.scores ?? {}); // امتیاز همین اجرا
     const activeId = items[index]?.word.id;
     const attempts = useAttempts(activeId != null && !solved.has(activeId) ? activeId : null, saved);
     const [status, setStatus] = useState('idle'); // idle | correct | wrong
@@ -158,8 +157,7 @@ export default function SpeakingModule({ words, saved, onSave, onComplete, onNex
         clearHint();
         abortRecognition();
         const score = speakScore(attempts.get(cur.word.id));
-        saveScore('word_stat', cur.word.sourceId, cur.word.id, WORD_TEST.speak, score);
-        setScores((s) => ({ ...s, [cur.word.id]: score }));
+        recordScore(cur.word, score);
         const nextSolved = new Set(sv).add(cur.word.id);
         last.current = i;
         setSolved(nextSolved);
@@ -313,8 +311,8 @@ export default function SpeakingModule({ words, saved, onSave, onComplete, onNex
     );
 
     useEffect(() => {
-        onSaveRef.current?.({ items, solved: [...solved], missed, questioned: [...questioned], last: last.current, scores, attempts: attempts.data });
-    }, [items, solved, missed, questioned, scores, attempts]);
+        onSaveRef.current?.({ items, solved: [...solved], missed, questioned: [...questioned], last: last.current, attempts: attempts.data });
+    }, [items, solved, missed, questioned, attempts]);
 
     useEffect(() => {
         if (complete) onComplete?.();
