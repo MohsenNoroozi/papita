@@ -86,7 +86,7 @@ export default function SentenceSpeakingModule({ sentences }) {
     const hintTimer = useRef(null);
     const alive = useRef(true);
     const missed = useRef(new Set()); // جمله‌هایی که اشتباه/راهنما داشته‌اند
-    const { recordPhraseScore } = useProgress();
+    const { saveScore } = useProgress();
 
     const { play, stop } = useSegmentPlayer();
 
@@ -99,7 +99,7 @@ export default function SentenceSpeakingModule({ sentences }) {
 
     const record = (correct) => {
         const score = scoreOf(correct, missed.current.has(current.id));
-        recordPhraseScore(current.phraseId, current.sourceId, PHRASE_TEST.speaking, score);
+        saveScore('phrase_stat', current.sourceId, current.phraseId, PHRASE_TEST.speaking, score);
         if (!correct) missed.current.add(current.id);
     };
 

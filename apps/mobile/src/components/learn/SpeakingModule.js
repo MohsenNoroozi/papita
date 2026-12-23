@@ -12,7 +12,9 @@ import {
 import { useSettings } from '@/context/SettingsContext';
 import { shuffle } from '@/leitner';
 import { useProgress } from '@/context/ProgressContext';
-import { WORD_TEST, scoreOf } from '@/lib/score';
+import { WORD_TEST, speakScore } from '@/lib/score';
+import useAttempts from '@/hooks/useAttempts';
+import ScoreBadge from '@/components/ScoreBadge';
 import { speak, stopSpeaking } from '@/speech';
 import { colors } from '@/theme';
 import Button from '@/components/Button';
@@ -71,7 +73,7 @@ function isMatch(target, alternatives, extra = []) {
  */
 export default function SpeakingModule({ words, saved, onSave, onComplete, onNext, onRestart }) {
     const { autoSpeak } = useSettings();
-    const { recordWordScore } = useProgress();
+    const { saveScore } = useProgress();
     const onSaveRef = useRef(onSave);
     onSaveRef.current = onSave;
 
@@ -82,6 +84,9 @@ export default function SpeakingModule({ words, saved, onSave, onComplete, onNex
     // بازگشت: یک کارت بعد از آخرین جواب درست (یا صفحه پایانی)
     const [index, setIndex] = useState(() => Math.min(last.current + 1, items.length));
     const { questioned, visit } = useQuestionedWords(items, index, saved);
+    const [scores, setScores] = useState(() => saved?.scores ?? {}); // امتیاز همین اجرا
+    const activeId = items[index]?.word.id;
+    const attempts = useAttempts(activeId != null && !solved.has(activeId) ? activeId : null, saved);
     const [status, setStatus] = useState('idle'); // idle | correct | wrong
     const [hintVisible, setHintVisible] = useState(false);
     const hintDisplayTimer = useRef(null);
@@ -113,7 +118,7 @@ export default function SpeakingModule({ words, saved, onSave, onComplete, onNex
 
     // آخرین مقدارها برای هندلرهای رویداد
     const latest = useRef({});
-    latest.current = { current, wid, idle, index, total, solved, autoSpeak, missed };
+    latest.current = { current, wid, idle, index, total, solved, autoSpeak };
 
 
     const clearListenTimer = () => {
@@ -152,7 +157,9 @@ export default function SpeakingModule({ words, saved, onSave, onComplete, onNex
         clearListenTimer();
         clearHint();
         abortRecognition();
-        recordWordScore(cur.word.id, WORD_TEST.speak, scoreOf(true, latest.current.missed.includes(cur.word.id)));
+        const score = speakScore(attempts.get(cur.word.id));
+        saveScore('word_stat', cur.word.sourceId, cur.word.id, WORD_TEST.speak, score);
+        setScores((s) => ({ ...s, [cur.word.id]: score }));
         const nextSolved = new Set(sv).add(cur.word.id);
         last.current = i;
         setSolved(nextSolved);
@@ -175,8 +182,15 @@ export default function SpeakingModule({ words, saved, onSave, onComplete, onNex
         setReady(false);
         setNote('');
         setStatus('wrong');
-        recordWordScore(cur.word.id, WORD_TEST.speak, scoreOf(false));
+        attempts.get(cur.word.id).errors += 1;
         setMissed((m) => (m.includes(cur.word.id) ? m : [...m, cur.word.id]));
+    };
+
+    // تأخیر شروع صحبت: فقط بار اولِ هر کلمه
+    const markSpeechStart = () => {
+        const { wid: id, idle: canAnswer } = latest.current;
+        if (id == null || !canAnswer || handled.current) return;
+        attempts.get(id).delayMs ??= attempts.elapsed(id);
     };
 
     // ---------- رویدادهای تشخیص گفتار ----------
@@ -200,6 +214,7 @@ export default function SpeakingModule({ words, saved, onSave, onComplete, onNex
 
     useSpeechRecognitionEvent('speechstart', (e) => {
         log('speechstart', e);
+        markSpeechStart();
         clearHint();
         setNote('');
     });
@@ -256,6 +271,7 @@ export default function SpeakingModule({ words, saved, onSave, onComplete, onNex
         log('result', e);
         const alts = (e.results ?? []).map((r) => r.transcript).filter(Boolean);
         if (alts.length === 0) return;
+        markSpeechStart(); // برای گوشی‌هایی که speechstart نمی‌فرستند
         lastAlts.current = alts;
         clearHint();
         setHeard(alts[0]);
@@ -297,8 +313,8 @@ export default function SpeakingModule({ words, saved, onSave, onComplete, onNex
     );
 
     useEffect(() => {
-        onSaveRef.current?.({ items, solved: [...solved], missed, questioned: [...questioned], last: last.current });
-    }, [items, solved, missed, questioned]);
+        onSaveRef.current?.({ items, solved: [...solved], missed, questioned: [...questioned], last: last.current, scores, attempts: attempts.data });
+    }, [items, solved, missed, questioned, scores, attempts]);
 
     useEffect(() => {
         if (complete) onComplete?.();
@@ -382,6 +398,7 @@ export default function SpeakingModule({ words, saved, onSave, onComplete, onNex
         setHeard('');
         setNote('');
         setHintVisible(true);
+        attempts.get(current.word.id).hints += 1;
         setMissed((prev) => prev.includes(current.word.id) ? prev : [...prev, current.word.id]);
         speak(current.word.en, {
             onEnd: () => {
@@ -420,6 +437,7 @@ export default function SpeakingModule({ words, saved, onSave, onComplete, onNex
 
         content = (
             <>
+                <ScoreBadge score={scores[wid]} />
                 <Text style={styles.question}>این کلمه را به انگلیسی بگو.</Text>
 
                 <View style={styles.faBox}>

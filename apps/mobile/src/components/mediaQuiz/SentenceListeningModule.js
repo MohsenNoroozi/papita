@@ -49,7 +49,7 @@ export default function SentenceListeningModule({ sentences }) {
     const scrollRef = useRef(null);
     const timer = useRef(null);
     const missed = useRef(new Set()); // جمله‌هایی که اشتباه/راهنما داشته‌اند
-    const { recordPhraseScore } = useProgress();
+    const { saveScore } = useProgress();
 
     const { playing, play, stop } = useSegmentPlayer();
 
@@ -82,7 +82,7 @@ export default function SentenceListeningModule({ sentences }) {
 
             const ok = next.every((id, i) => normalizeWord(current.words[Number(id)]) === normalizeWord(current.words[i]));
             const score = scoreOf(ok, missed.current.has(current.id));
-            recordPhraseScore(current.phraseId, current.sourceId, PHRASE_TEST.listening, score);
+            saveScore('phrase_stat', current.sourceId, current.phraseId, PHRASE_TEST.listening, score);
             if (!ok) missed.current.add(current.id);
 
             if (ok) {
@@ -100,7 +100,7 @@ export default function SentenceListeningModule({ sentences }) {
                 }, WRONG_FLASH_MS);
             }
         },
-        [current, index, total, play, recordPhraseScore]
+        [current, index, total, play, saveScore]
     );
 
     const handlePlay = useCallback((rate) => play(current, { rate }), [play, current]);

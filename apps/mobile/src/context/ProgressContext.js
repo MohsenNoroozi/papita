@@ -17,6 +17,8 @@ import {
     saveSince,
 } from '@/storage';
 import { createProgressStore, UNKNOWN_SOURCE } from '@/lib/progressStore';
+import { createScoreQueue } from '@/lib/scoreQueue';
+import { clampScore } from '@/lib/score';
 import { startEntry } from '@/leitner';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -83,6 +85,10 @@ export function ProgressProvider({ children }) {
     const syncing = useRef(null);
     const timer = useRef(null);
     const syncNowRef = useRef(null);
+    const readyRef = useRef(false);
+    const flushRef = useRef(null);
+    const queueRef = useRef(null);
+    queueRef.current ??= createScoreQueue((items) => flushRef.current(items));
 
     const persist = useCallback(() => {
         saveProgressSources(storeRef.current.flush()).catch((e) => console.warn('save failed', e));
@@ -111,9 +117,15 @@ export function ProgressProvider({ children }) {
             seenRef.current = s;
             setProgress(viewRef.current);
             setSeen(s);
+            readyRef.current = true;
             setReady(true);
         })();
-        return () => clearTimeout(timer.current);
+        // هنگام خروج از حساب صف دور ریخته می‌شود تا بعد از wipeLocal چیزی نوشته نشود
+        const queue = queueRef.current;
+        return () => {
+            clearTimeout(timer.current);
+            queue.clear();
+        };
     }, []);
 
     const getProgress = useCallback(() => viewRef.current, []);
@@ -140,7 +152,8 @@ export function ProgressProvider({ children }) {
                 let sid = sourceId;
                 if (type === 'word') {
                     const current = store.sourceOf('word', id);
-                    sid = current || indexRef.current.get(Number(id)) || UNKNOWN_SOURCE;
+                    // واژه فقط یک وضعیت دارد: اگر از قبل منبعی دارد همان‌جا می‌ماند
+                    sid = current || sourceId || indexRef.current.get(Number(id)) || UNKNOWN_SOURCE;
                 }
                 store.set(type, id, stat, sid);
                 outboxRef.current[outboxKey(type, id)] = now;
@@ -212,22 +225,53 @@ export function ProgressProvider({ children }) {
         [commitWords]
     );
 
-    // test: 'q1'..'q4' (lib/score.js)
-    const recordWordScore = useCallback(
-        (wordId, test, score) => commitWords([wordId], (old) => ({ ...old, [test]: score })),
-        [commitWords]
-    );
+    // نوشتن صف: فقط مقدارهای بیشتر از مقدار ذخیره‌شده، همه در یک بار ذخیره
+    flushRef.current = (items) => {
+        if (!readyRef.current) return false;
+        const changes = new Map();
+        for (const { type, sourceId, id, field, value } of items) {
+            const old = storeRef.current.get(type, id);
+            if (old?.[field] != null && value <= old[field]) continue;
+            const key = `${type}:${id}`;
+            if (!changes.has(key)) changes.set(key, { type, id, sourceId, fields: {} });
+            changes.get(key).fields[field] = value;
+        }
+        commit(
+            [...changes.values()].map(({ type, id, sourceId, fields }) => ({
+                type,
+                id,
+                sourceId,
+                update: (old) => ({ ...(type === 'phrase' ? { views: 0 } : null), ...old, ...fields }),
+            }))
+        );
+        return true;
+    };
 
-    const recordPhraseScore = useCallback(
-        (phraseId, sourceId, test, score) =>
-            commit([{ type: 'phrase', id: phraseId, sourceId, update: (old) => ({ views: 0, ...old, [test]: score }) }]),
-        [commit]
-    );
+    /**
+     * ثبت امتیاز (غیرهم‌زمان، با debounce). فقط اگر از مقدار قبلی بیشتر باشد ذخیره می‌شود.
+     * statType: 'word_stat' | 'phrase_stat'
+     * field: 'q1'..'q4' (۰ تا ۱۰۰) یا 'views' (تعداد کل)
+     */
+    const saveScore = useCallback((statType, sourceId, id, field, score) => {
+        if (id == null || !Number.isFinite(score)) return;
+        queueRef.current.push({
+            type: statType === 'phrase_stat' ? 'phrase' : 'word',
+            sourceId,
+            id,
+            field,
+            value: field === 'views' ? score : clampScore(score),
+        });
+    }, []);
 
     const recordPhraseView = useCallback(
-        (phraseId, sourceId) =>
-            commit([{ type: 'phrase', id: phraseId, sourceId, update: (old) => ({ ...old, views: (old.views ?? 0) + 1 }) }]),
-        [commit]
+        (phraseId, sourceId) => {
+            const current =
+                queueRef.current.peek('phrase', phraseId, 'views') ??
+                storeRef.current.get('phrase', phraseId)?.views ??
+                0;
+            saveScore('phrase_stat', sourceId, phraseId, 'views', current + 1);
+        },
+        [saveScore]
     );
 
     // بعد از آماده‌شدن کاتالوگ: واژه‌هایی که منبعشان معلوم نبود به منبع خودشان منتقل می‌شوند
@@ -276,6 +320,7 @@ export function ProgressProvider({ children }) {
     // فقط برای تست: پاک کردن همه پیشرفت‌ها و امتیازها (روی سرور هم پاک می‌شود)
     const reset = useCallback(() => {
         const store = storeRef.current;
+        queueRef.current.clear();
         seenRef.current = {};
         setSeen({});
         clearSeen();
@@ -390,6 +435,7 @@ export function ProgressProvider({ children }) {
 
     // اگر sync در جریان باشد همان را برمی‌گرداند. خروجی: true = موفق
     const syncNow = useCallback(() => {
+        queueRef.current.flush(); // امتیازهای در صف هم همراه همین sync بروند
         if (!syncing.current) {
             syncing.current = doSync().finally(() => {
                 syncing.current = null;
@@ -426,8 +472,7 @@ export function ProgressProvider({ children }) {
                 resetToBox1,
                 markMastered,
                 removeFromBoxes,
-                recordWordScore,
-                recordPhraseScore,
+                saveScore,
                 recordPhraseView,
                 registerWordSources,
                 markSeen,

@@ -4,7 +4,9 @@ import Text from '@/components/AppText';
 import { useSettings } from '@/context/SettingsContext';
 import { shuffle } from '@/leitner';
 import { useProgress } from '@/context/ProgressContext';
-import { WORD_TEST, scoreOf } from '@/lib/score';
+import { WORD_TEST, matchScore } from '@/lib/score';
+import useAttempts from '@/hooks/useAttempts';
+import ScoreBadge from '@/components/ScoreBadge';
 import { speak, stopSpeaking } from '@/speech';
 import { colors } from '@/theme';
 import ProgressBar from '@/components/ProgressBar';
@@ -29,7 +31,7 @@ function makeRounds(words) {
  */
 export default function MatchingModule({ words, saved, onSave, onNext, onRestart, onComplete }) {
     const { autoSpeak } = useSettings();
-    const { recordWordScore } = useProgress();
+    const { saveScore } = useProgress();
     const onSaveRef = useRef(onSave);
     onSaveRef.current = onSave;
 
@@ -44,6 +46,10 @@ export default function MatchingModule({ words, saved, onSave, onNext, onRestart
     const [finished, setFinished] = useState(saved?.finished ?? false);
     const locked = useRef(false);
     const timer = useRef(null);
+    const [scores, setScores] = useState(() => saved?.scores ?? {}); // امتیاز همین اجرا
+    // زمان هر جفت: از جفت درست قبلی (یا شروع دور) تا این جفت
+    const segment = `${roundIdx}:${matched.size}`;
+    const attempts = useAttempts(finished ? null : segment, saved);
 
     useEffect(
         () => () => {
@@ -65,8 +71,10 @@ export default function MatchingModule({ words, saved, onSave, onNext, onRestart
             mistakes,
             missed: [...missed],
             finished: finished || (roundDone && nextIdx >= rounds.length),
+            scores,
+            attempts: attempts.data,
         });
-    }, [rounds, roundIdx, matched, mistakes, missed, finished]);
+    }, [rounds, roundIdx, matched, mistakes, missed, finished, scores, attempts]);
 
     useEffect(() => {
         if (finished) onComplete?.();
@@ -109,10 +117,11 @@ export default function MatchingModule({ words, saved, onSave, onNext, onRestart
         setSelR(r);
         if (l == null || r == null) return;
 
-        // امتیاز برای واژه انگلیسی انتخاب‌شده ثبت می‌شود
-        recordWordScore(l, WORD_TEST.match, scoreOf(l === r, missed.has(l)));
-
         if (l === r) {
+            const target = round.find((w) => w.id === l);
+            const score = matchScore({ errors: attempts.get(`w${l}`).errors, ms: attempts.elapsed(segment) });
+            saveScore('word_stat', target.sourceId, target.id, WORD_TEST.match, score);
+            setScores((s) => ({ ...s, [target.id]: score }));
             const m = new Set(matched).add(l);
             setMatched(m);
             setSelL(null);
@@ -123,6 +132,7 @@ export default function MatchingModule({ words, saved, onSave, onNext, onRestart
             }
         } else {
             locked.current = true;
+            attempts.get(`w${l}`).errors += 1; // خطا برای واژه انگلیسی انتخاب‌شده
             setWrong({ l, r });
             setMistakes((c) => c + 1);
             setMissed((prev) => new Set(prev).add(l));
@@ -151,6 +161,7 @@ export default function MatchingModule({ words, saved, onSave, onNext, onRestart
                 <View style={styles.col}>
                     {sides.left.map((w) => (
                         <Pressable key={w.id} onPress={() => pick('l', w)} style={[styles.tile, styleOf('l', w.id)]}>
+                            <ScoreBadge score={scores[w.id]} style={styles.tileBadge} />
                             <Text style={styles.en} numberOfLines={2}>{w.en}</Text>
                         </Pressable>
                     ))}
@@ -185,6 +196,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
+    tileBadge: { top: 2, left: 2 },
     tileSel: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
     tileDone: { backgroundColor: colors.successSoft, borderColor: colors.success, opacity: 0.5 },
     tileWrong: { backgroundColor: colors.dangerSoft, borderColor: colors.danger },
