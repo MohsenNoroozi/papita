@@ -42,7 +42,7 @@ const formatTime = (ms: number) => {
 }
 
 const TIME_ORIGIN = new Date(2000, 0, 1, 0, 0, 0, 0).getTime()
-const TIME_NUDGE_MS = 5
+const TIME_NUDGE_MS = 20
 
 function TimeParts({value, onChange, label, disabled, showHours}: {
     value: number;

@@ -1,47 +1,64 @@
--- پیشرفت بر اساس منبع + امتیاز آزمون‌های واژه و عبارت
--- واژه بیرون از جعبه: deleted = true و box = null (امتیازها می‌مانند)
+-- آمار عبارت‌ها (user_phrase_stat) + امتیاز آزمون واژه‌ها، همراه sync پیشرفت
+-- چه migration قبلی (20261222000000) اجرا شده باشد چه نه، درست کار می‌کند
 
--- source_id عمداً کلید خارجی ندارد تا حذف منبع، sync کاربر را متوقف نکند
+-- ---------- user_progress ----------
 alter table public.user_progress
-    add column source_id bigint,
-    add column q1 smallint check (q1 between 0 and 100),
-    add column q2 smallint check (q2 between 0 and 100),
-    add column q3 smallint check (q3 between 0 and 100),
-    add column q4 smallint check (q4 between 0 and 100);
+    add column if not exists source_id bigint, -- برای کلید progress:v1:source:<id> در اپ
+    add column if not exists q1 smallint check (q1 between 0 and 100),
+    add column if not exists q2 smallint check (q2 between 0 and 100),
+    add column if not exists q3 smallint check (q3 between 0 and 100),
+    add column if not exists q4 smallint check (q4 between 0 and 100);
 
-create table public.user_phrase_progress
+-- برای FK حذف/ادغام واژه (کلید اصلی با user_id شروع می‌شود)
+create index if not exists user_progress_word_idx on public.user_progress (word_id);
+
+-- ---------- user_phrase_stat ----------
+create table public.user_phrase_stat
 (
     user_id           uuid        not null references auth.users (id) on delete cascade on update cascade,
     phrase_id         bigint      not null references public.phrases (id) on delete cascade on update cascade,
-    source_id         bigint,
     views             integer     not null default 0 check (views >= 0),
     q1                smallint check (q1 between 0 and 100),
     q2                smallint check (q2 between 0 and 100),
-    client_updated_ms bigint      not null,
+    client_updated_ms bigint      not null,               -- last-write-wins
     created_at        timestamptz not null default now(),
-    updated_at        timestamptz not null default now(),
+    updated_at        timestamptz not null default now(), -- دریافت تغییرات (since)
     primary key (user_id, phrase_id)
 );
-create index user_phrase_progress_sync_idx on public.user_phrase_progress (user_id, updated_at);
+create index user_phrase_stat_sync_idx on public.user_phrase_stat (user_id, updated_at);
+create index user_phrase_stat_phrase_idx on public.user_phrase_stat (phrase_id);
 
-create trigger t_upp
+create trigger t_user_phrase_stat
     before update
-    on public.user_phrase_progress
+    on public.user_phrase_stat
     for each row
 execute function set_updated_at();
 
-alter table public.user_phrase_progress
+alter table public.user_phrase_stat
     enable row level security;
-revoke all on public.user_phrase_progress from anon;
-create policy own on public.user_phrase_progress for all to authenticated
+revoke all on public.user_phrase_stat from anon;
+create policy own on public.user_phrase_stat for all to authenticated
     using (user_id = auth.uid()) with check (user_id = auth.uid());
-create policy admin_all on public.user_phrase_progress for all to authenticated
+create policy admin_all on public.user_phrase_stat for all to authenticated
     using (public.is_admin()) with check (public.is_admin());
 
--- امضای جدید؛ phrase_changes پیش‌فرض دارد تا نسخه‌های قدیمی اپ هم کار کنند
-drop function public.sync_progress(jsonb, timestamptz);
+-- انتقال داده از جدول migration قبلی (اگر وجود داشته باشد)
+do
+$$
+begin
+    if to_regclass('public.user_phrase_progress') is not null then
+        insert into public.user_phrase_stat (user_id, phrase_id, views, q1, q2, client_updated_ms, created_at)
+        select user_id, phrase_id, views, q1, q2, client_updated_ms, created_at
+        from public.user_phrase_progress;
+        drop table public.user_phrase_progress;
+    end if;
+end
+$$;
 
-create function public.sync_progress(changes jsonb, since timestamptz, phrase_changes jsonb default '[]'::jsonb)
+-- ---------- sync ----------
+drop function if exists public.sync_progress(jsonb, timestamptz);
+
+create or replace function public.sync_progress(changes jsonb, since timestamptz, phrase_changes jsonb default '[]'::jsonb)
     returns jsonb
     language plpgsql
     security invoker
@@ -79,10 +96,9 @@ begin
     -- >= تا ارسال دوباره بعد از مهاجرت (با همان u) source_id را پر کند
     where excluded.client_updated_ms >= user_progress.client_updated_ms;
 
-    insert into user_phrase_progress (user_id, phrase_id, source_id, views, q1, q2, client_updated_ms)
+    insert into user_phrase_stat (user_id, phrase_id, views, q1, q2, client_updated_ms)
     select auth.uid(),
            ph.id,
-           (c ->> 'sourceId')::bigint,
            coalesce((c ->> 'views')::integer, 0),
            (c ->> 'q1')::smallint,
            (c ->> 'q2')::smallint,
@@ -90,12 +106,11 @@ begin
     from jsonb_array_elements(phrase_changes) c
              join phrases ph on ph.id = (c ->> 'phraseId')::bigint
     on conflict (user_id, phrase_id) do update
-        set source_id         = coalesce(excluded.source_id, user_phrase_progress.source_id),
-            views             = excluded.views,
+        set views             = excluded.views,
             q1                = excluded.q1,
             q2                = excluded.q2,
             client_updated_ms = excluded.client_updated_ms
-    where excluded.client_updated_ms >= user_phrase_progress.client_updated_ms;
+    where excluded.client_updated_ms >= user_phrase_stat.client_updated_ms;
 
     return jsonb_build_object(
             'changes', coalesce((select jsonb_agg(jsonb_build_object(
@@ -108,11 +123,13 @@ begin
                                  where user_id = auth.uid()
                                    and updated_at > since), '[]'::jsonb),
             'phraseChanges', coalesce((select jsonb_agg(jsonb_build_object(
-                    'phraseId', phrase_id, 'sourceId', source_id, 'views', views,
-                    'q1', q1, 'q2', q2, 'u', client_updated_ms))
-                                       from user_phrase_progress
-                                       where user_id = auth.uid()
-                                         and updated_at > since), '[]'::jsonb),
+                    'phraseId', s.phrase_id, 'sourceId', m.source_id, 'views', s.views,
+                    'q1', s.q1, 'q2', s.q2, 'u', s.client_updated_ms))
+                                       from user_phrase_stat s
+                                                join phrases ph on ph.id = s.phrase_id
+                                                join media m on m.id = ph.media_id
+                                       where s.user_id = auth.uid()
+                                         and s.updated_at > since), '[]'::jsonb),
             'nextSince', now() - interval '5 seconds'
            );
 end
