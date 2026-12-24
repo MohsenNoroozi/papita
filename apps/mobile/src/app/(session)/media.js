@@ -4,6 +4,8 @@ import Text from '@/components/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { PROGRESS_PREFIX } from '@/storage';
 
 import { useSettings } from '@/context/SettingsContext';
 import { useProgress } from '@/context/ProgressContext';
@@ -52,17 +54,46 @@ export default function MediaScreen() {
         mediaPhraseMode, mediaShowEn, mediaShowFa, mediaAutoScroll, mediaRepeatDelay, updateSettings,
     } = settings;
 
+    const { recordPhraseView } = useProgress();
+    const sourceId = media?.source_id;
+    const onRepeat = useCallback((phrase) => {
+        if (phrase && !phrase.isInstruction && sourceId != null) {
+            recordPhraseView(phrase.id, sourceId);
+        }
+    }, [sourceId, recordPhraseView]);
+
     const session = usePhraseSession({
         type: media?.type,
         url,
         phrases: phrases ?? NO_PHRASES,
         mode: mediaPhraseMode ? 'phrase' : 'continuous',
         repeatDelay: mediaRepeatDelay,
+        onRepeat,
     });
     const { activeIndex, playAt, togglePlayAt } = session;
 
-    // ثبت مشاهده عبارت: هر بار که در حال پخش، عبارت فعال عوض شود (تکرار و توقف/ادامه شمرده نمی‌شود)
-    const { recordPhraseView } = useProgress();
+    const [devPhraseViews, setDevPhraseViews] = useState({});
+    useEffect(() => {
+        if (!__DEV__ || media?.source_id == null) return undefined;
+        let cancelled = false;
+        const readViews = async () => {
+            try {
+                const raw = await AsyncStorage.getItem(`${PROGRESS_PREFIX}${media.source_id}`);
+                const stats = raw ? JSON.parse(raw)?.phrase_stat ?? {} : {};
+                if (!cancelled) setDevPhraseViews(Object.fromEntries(
+                    Object.entries(stats).map(([phraseId, stat]) => [phraseId, stat?.views ?? 0])
+                ));
+            } catch {
+                if (!cancelled) setDevPhraseViews({});
+            }
+        };
+        readViews();
+        // مشاهده‌ها در پس‌زمینه به‌صورت دسته‌ای ذخیره می‌شوند.
+        const interval = session.playing ? setInterval(readViews, 6000) : null;
+        return () => { cancelled = true; clearInterval(interval); };
+    }, [media?.source_id, session.playing]);
+
+    // ثبت مشاهده هنگام تغییر عبارت فعال؛ تکرار در onRepeat ثبت می‌شود.
     const lastViewed = useRef(null);
     useEffect(() => {
         const phrase = phrases?.[activeIndex];
@@ -179,6 +210,7 @@ export default function MediaScreen() {
                 en={item.en}
                 fa={item.fa}
                 isInstruction={item.isInstruction}
+                devViews={__DEV__ && !item.isInstruction ? (devPhraseViews[item.id] ?? 0) : undefined}
                 active={index === activeIndex}
                 showEn={mediaShowEn}
                 showFa={mediaShowFa}
@@ -186,7 +218,7 @@ export default function MediaScreen() {
                 onDoublePress={onDoublePhrase}
             />
         ),
-        [activeIndex, mediaShowEn, mediaShowFa, onPhrase, onDoublePhrase]
+        [activeIndex, mediaShowEn, mediaShowFa, onPhrase, onDoublePhrase, devPhraseViews]
     );
 
     // ---------- حالت‌های بارگذاری / خطا ----------

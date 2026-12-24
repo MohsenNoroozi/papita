@@ -7,7 +7,7 @@ import { colors } from '@/theme';
 // فقط با تغییر propهای خودش دوباره رندر می‌شود
 const DOUBLE_PRESS_MS = 300;
 
-const PhraseItem = React.memo(function PhraseItem({ index, en, fa, isInstruction, active, showEn, showFa, onPress, onDoublePress }) {
+const PhraseItem = React.memo(function PhraseItem({ index, en, fa, isInstruction, active, showEn, showFa, onPress, onDoublePress, devViews }) {
     const lastPressAt = useRef(0);
     const press = useCallback(() => {
         const now = Date.now();
@@ -45,6 +45,11 @@ const PhraseItem = React.memo(function PhraseItem({ index, en, fa, isInstruction
                 accessibilityRole="button"
                 style={[styles.box, isInstruction && styles.instructionBox, active && styles.active]}
             >
+                {__DEV__ && devViews != null && (
+                    <View style={styles.devBadge}>
+                        <Text style={styles.devBadgeText}>{`views: ${devViews}`}</Text>
+                    </View>
+                )}
                 <Text style={[styles.en, isInstruction && styles.instructionEn, !enRevealed && styles.blur]}>{en}</Text>
                 {faRevealed && !!fa ? <Text style={[isInstruction ? styles.instructionFa : styles.fa]}>{fa}</Text> : null}
             </Pressable>
@@ -55,6 +60,8 @@ const PhraseItem = React.memo(function PhraseItem({ index, en, fa, isInstruction
 export default PhraseItem;
 
 const styles = StyleSheet.create({
+    devBadge: { alignSelf: 'flex-start', borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2, backgroundColor: colors.primarySoft },
+    devBadgeText: { fontSize: 11, color: colors.primary, fontWeight: '700' },
     row: { flexDirection: 'row', alignItems: 'center', gap: 2 },
     box: {
         flex: 1,

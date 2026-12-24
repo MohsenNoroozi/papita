@@ -35,7 +35,15 @@ function toLocal(rec) {
 async function readRecord(id) {
     try {
         const raw = await AsyncStorage.getItem(key(id));
-        return raw ? JSON.parse(raw) : null;
+        if (!raw) return null;
+        const rec = JSON.parse(raw);
+        // Remove IDs from caches created before they moved to the collection.
+        if (rec.media && 'wordIds' in rec.media) {
+            const { wordIds, ...media } = rec.media;
+            rec.media = media;
+            await AsyncStorage.setItem(key(id), JSON.stringify(rec)).catch(() => {});
+        }
+        return rec;
     } catch {
         return null;
     }

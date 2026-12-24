@@ -29,7 +29,7 @@ function findIndexAt(phrases, ms) {
  * mode: 'phrase' | 'continuous'
  * repeatDelay: مکث بین تکرارهای حالت phrase (ms)
  */
-export default function usePhraseSession({ type, url, phrases, mode, repeatDelay }) {
+export default function usePhraseSession({ type, url, phrases, mode, repeatDelay, onRepeat }) {
     const handlers = useRef({});
     const ctrl = useMediaController(type, url, handlers);
 
@@ -40,10 +40,10 @@ export default function usePhraseSession({ type, url, phrases, mode, repeatDelay
     // مقدارهای لازم برای callbackهای پایدار
     const ctrlRef = useRef(ctrl);
     const phrasesRef = useRef(phrases);
-    const settingsRef = useRef({ mode, repeatDelay });
+    const settingsRef = useRef({ mode, repeatDelay, onRepeat });
     ctrlRef.current = ctrl;
     phrasesRef.current = phrases;
-    settingsRef.current = { mode, repeatDelay };
+    settingsRef.current = { mode, repeatDelay, onRepeat };
 
     const activeRef = useRef(0);
     const intentRef = useRef(false); // دکمه play روشن است؟
@@ -64,7 +64,7 @@ export default function usePhraseSession({ type, url, phrases, mode, repeatDelay
 
     // رفتن به ابتدای phrase و در صورت نیاز شروع پخش.
     const begin = useCallback(
-        async ({ index = null, delay = 0, play = true }) => {
+        async ({ index = null, delay = 0, play = true, repeat = false }) => {
             const token = ++tokenRef.current;
             const c = ctrlRef.current;
             runningRef.current = false;
@@ -89,6 +89,7 @@ export default function usePhraseSession({ type, url, phrases, mode, repeatDelay
             armedRef.current = false;
             runningRef.current = true;
             c.play();
+            if (repeat) settingsRef.current.onRepeat?.(phrasesRef.current[index]);
         },
         [setActive]
     );
@@ -101,7 +102,7 @@ export default function usePhraseSession({ type, url, phrases, mode, repeatDelay
         if (PHRASE_LOOP && intentRef.current) {
             const phrase = phrasesRef.current[i];
             const delay = settingsRef.current.repeatDelay ?? Math.max(0, phrase.endMs - phrase.startMs + 500);
-            begin({ index: i, delay });
+            begin({ index: i, delay, repeat: true });
         } else {
             tokenRef.current++;
             setIntent(false);
