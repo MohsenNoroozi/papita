@@ -12,6 +12,7 @@ export type ImportedPhrase = {
     id: number
     startMs: number
     endMs: number
+    isInstruction: boolean
     sentences: { en: string; fa: string; isFeatured: boolean }[]
 }
 

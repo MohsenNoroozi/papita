@@ -403,43 +403,73 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
         if (value !== undefined) seek(value)
     }
 
+    const toggleLoopMode = () => {
+        setLoopSelected((current) => {
+            const next = !current
+            loopSelectedRef.current = next
+            if (next && selectedId) seek(draftRef.current?.startMs ?? phrases.find((phrase) => phrase.id === selectedId)?.startMs ?? 0)
+            return next
+        })
+    }
+
     useEffect(() => {
         const onKeyDown = (event: KeyboardEvent) => {
             const target = event.target
-            if (target instanceof HTMLElement && (target.isContentEditable || target.closest("input, textarea, select, [role='textbox']"))) return
+            const timeInput = target instanceof HTMLElement && !!target.closest("[data-time-parts]")
+            if (!timeInput && target instanceof HTMLElement && (target.isContentEditable || target.closest("input, textarea, select, [role='textbox']"))) return
             const key = event.key.toLowerCase()
             const shift = event.shiftKey
+            const handle = (action: () => void) => {
+                event.preventDefault()
+                if (timeInput) event.stopPropagation()
+                action()
+            }
+            if ((key === "arrowup" || key === "arrowdown") && event.ctrlKey !== event.altKey && !event.metaKey) {
+                if (!draftRef.current) return
+                const field = event.ctrlKey ? "start" : "end"
+                const direction = key === "arrowup" ? 1 : -1
+                const amount = shift ? 1000 : 1
+                handle(() => {
+                    const current = draftRef.current
+                    if (!current) return
+                    const value = field === "start"
+                        ? Math.min(current.endMs - 1, Math.max(0, current.startMs + direction * amount))
+                        : Math.max(current.startMs + 1, current.endMs + direction * amount)
+                    if (value !== (field === "start" ? current.startMs : current.endMs)) changeTimeMs(field, value)
+                })
+                return
+            }
+            if (key === "backspace" && event.ctrlKey !== event.altKey && !event.metaKey && !shift) {
+                handle(() => seekToField(event.ctrlKey ? "start" : "end"))
+                return
+            }
             if (key === "arrowleft" || key === "arrowright") {
                 if (event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return
-                event.preventDefault()
-                const direction = key === "arrowleft" ? -1 : 1
-                if (playerStepDirectionRef.current !== null) stopPlayerStep()
-                else startPlayerStep(direction)
+                handle(() => {
+                    const direction = key === "arrowleft" ? -1 : 1
+                    if (playerStepDirectionRef.current !== null) stopPlayerStep()
+                    else startPlayerStep(direction)
+                })
                 return
             }
             if ((key === "[" || key === "]") && (event.ctrlKey !== event.altKey) && !event.metaKey && !shift) {
-                event.preventDefault()
-                const field = event.ctrlKey ? "start" : "end"
-                const direction = key === "[" ? -1 : 1
-                if (timeNudgeDirectionRef.current) stopTimeNudge()
-                else startTimeNudge(field, direction)
+                handle(() => {
+                    const field = event.ctrlKey ? "start" : "end"
+                    const direction = key === "[" ? -1 : 1
+                    if (timeNudgeDirectionRef.current) stopTimeNudge()
+                    else startTimeNudge(field, direction)
+                })
                 return
             }
-            if (event.altKey || event.ctrlKey || event.metaKey) return
-            if (event.repeat) return
+            if (event.altKey || event.ctrlKey || event.metaKey || event.repeat) return
             const shortcuts: Record<string, () => void> = {
                 " ": togglePlayback,
-                l: toggleLoopMode,
-                s: () => seekToField("start"),
-                e: () => seekToField("end"),
+                l: () => toggleLoopMode(),
                 "shift+s": () => setFieldToPlayerTime("start"),
                 "shift+e": () => setFieldToPlayerTime("end"),
             }
-            const shortcut = `${shift ? "shift+" : ""}${key}`
-            const action = shortcuts[shortcut]
-            if (!action) return
-            event.preventDefault()
-            action()
+            const action = shortcuts[`${shift ? "shift+" : ""}${key}`]
+            if (action) handle(action)
         }
 
         const onKeyUp = (event: KeyboardEvent) => {
@@ -449,22 +479,13 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
             if (event.key === "[" || event.key === "]") stopTimeNudge()
         }
 
-        window.addEventListener("keydown", onKeyDown)
+        window.addEventListener("keydown", onKeyDown, true)
         window.addEventListener("keyup", onKeyUp)
         return () => {
-            window.removeEventListener("keydown", onKeyDown)
+            window.removeEventListener("keydown", onKeyDown, true)
             window.removeEventListener("keyup", onKeyUp)
         }
     })
-
-    const toggleLoopMode = () => {
-        setLoopSelected((current) => {
-            const next = !current
-            loopSelectedRef.current = next
-            if (next && selectedId) seek(draftRef.current?.startMs ?? phrases.find((phrase) => phrase.id === selectedId)?.startMs ?? 0)
-            return next
-        })
-    }
 
     const insertPhrase = async (index: number, side: "before" | "after") => {
         if (phrases.length === 0) {
@@ -798,11 +819,13 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
                     <CardContent className="flex min-h-0 flex-1 flex-col p-0 h-full overflow-auto">
                         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
                             <div className="min-h-0 flex-1 overflow-auto">
-                                <table className="w-full table-fixed text-sm">
+                                <table className="w-full table-fixed text-sm" dir="ltr">
                                     <thead className="sticky top-0 z-20 bg-muted/90 text-xs text-muted-foreground backdrop-blur">
                                     <tr>
                                         <th className="w-24 px-2 py-3 text-center font-medium">زمان شروع</th>
                                         <th className="w-24 px-2 py-3 text-center font-medium">زمان پایان</th>
+                                        <th className="w-16 px-1 py-3 text-center font-medium">توضیحی</th>
+                                        <th className="w-12 px-1 py-3 text-center font-medium">ویژه</th>
                                         <th className="px-4 py-3 text-center font-medium">جملات</th>
                                         <th className="w-12 px-1 py-3 text-center font-medium">عملیات</th>
                                     </tr>
@@ -831,36 +854,8 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
                                                 selectedId === phrase.id && "bg-brand-deep/10 hover:bg-brand-deep/10",
                                                 visiblePlayingId === phrase.id && "font-semibold"
                                             )}>
-                                            <td className="px-2 py-3 text-center font-mono text-xs tabular-nums" dir="ltr">{formatTime(phrase.startMs)}</td>
-                                            <td className="px-2 py-3 text-center font-mono text-xs tabular-nums" dir="ltr">{formatTime(phrase.endMs)}</td>
-                                            <td className="px-4 py-3">
-                                                <div className="space-y-1">
-                                                    {phrase.sentences.map((line, lineIndex) =>
-                                                        <div key={lineIndex} className="grid grid-cols-2 gap-4">
-                                                            <span dir="ltr" className="truncate text-left">
-                                                                {line.en || <span className="text-muted-foreground">—</span>}
-                                                            </span>
-                                                            <span className="truncate">
-                                                                {line.fa || <span className="text-muted-foreground">—</span>}
-                                                            </span>
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            </td>
-                                            <td className="relative px-1 py-2 text-center">
-                                                <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
-                                                    <Button
-                                                        type="button"
-                                                        variant="ghost"
-                                                        size="icon-sm"
-                                                        aria-label="حذف عبارت"
-                                                        title="حذف"
-                                                        onClick={() => void remove(phrase)}>
-                                                        <HugeiconsIcon icon={Delete02Icon} size={17}
-                                                                       className="text-destructive"/>
-                                                    </Button>
-                                                </div>
-
+                                            <td className="px-2 py-3 text-center font-mono text-xs tabular-nums" dir="ltr">
+                                                {formatTime(phrase.startMs)}
                                                 {/* دکمه افزودن بعد - روی مرز پایینی، لبه سمت چپ رکورد */}
                                                 <Button
                                                     type="button"
@@ -895,11 +890,59 @@ export function PhraseEditor({mediaId, mediaType, mediaUrl, phrases: initial}: {
                                                     </Button>
                                                 )}
                                             </td>
+                                            <td className="px-2 py-3 text-center font-mono text-xs tabular-nums" dir="ltr">{formatTime(phrase.endMs)}</td>
+                                            <td className="px-1 py-3 text-center">
+                                                <span className={phrase.isInstruction ? "text-brand-deep text-lg text-bold" : "text-muted-foreground"}
+                                                      title={phrase.isInstruction ? "توضیحی" : "غیرتوضیحی"}>{phrase.isInstruction ? "☑" : ""}</span>
+                                            </td>
+                                            <td className="px-1 py-3">
+                                                <div className="flex flex-col items-center gap-1">
+                                                    {phrase.sentences.map((line, lineIndex) =>
+                                                        line.isFeatured ?
+                                                            <span key={lineIndex}
+                                                                  className="flex h-5 items-center justify-center"
+                                                                  role="img"
+                                                                  aria-label={`جمله ${lineIndex + 1}، ${line.isFeatured ? "ویژه" : "غیر ویژه"}`}
+                                                                  title={line.isFeatured ? "ویژه" : "غیر ویژه"}>
+                                                                <span className={cn("h-2 w-2 rounded-full", line.isFeatured ? "bg-brand-deep" : "bg-muted-foreground/40")}/>
+                                                            </span>
+                                                            : ''
+                                                    )}
+                                                </div>
+                                            </td>
+                                            <td className="px-4 py-3">
+                                                <div className="space-y-1">
+                                                    {phrase.sentences.map((line, lineIndex) =>
+                                                        <div key={lineIndex} className="grid grid-cols-2 gap-4">
+                                                            <span dir="ltr" className="truncate text-left">
+                                                                {line.en || <span className="text-muted-foreground">—</span>}
+                                                            </span>
+                                                            <span className="truncate">
+                                                                {line.fa || <span className="text-muted-foreground">—</span>}
+                                                            </span>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </td>
+                                            <td className="relative px-1 py-2 text-center">
+                                                <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
+                                                    <Button
+                                                        type="button"
+                                                        variant="ghost"
+                                                        size="icon-sm"
+                                                        aria-label="حذف عبارت"
+                                                        title="حذف"
+                                                        onClick={() => void remove(phrase)}>
+                                                        <HugeiconsIcon icon={Delete02Icon} size={17}
+                                                                       className="text-destructive"/>
+                                                    </Button>
+                                                </div>
+                                            </td>
                                         </tr>
                                     ))}
                                     {phrases.length === 0 && (
                                         <tr>
-                                            <td colSpan={4} className="h-36 px-4 text-center text-muted-foreground">
+                                            <td colSpan={6} className="h-36 px-4 text-center text-muted-foreground">
                                                 <div className="flex flex-col items-center gap-3">
                                                     <span>هنوز عبارتی ثبت نشده است.</span>
                                                     <Button

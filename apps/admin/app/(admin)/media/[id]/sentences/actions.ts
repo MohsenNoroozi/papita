@@ -122,15 +122,16 @@ function parseContent(raw: unknown): { sentences: PhraseInput["sentences"] } | {
 
     const sentences = list
         .map((item, index) => {
-            const s = (item ?? {}) as { text?: unknown; position?: unknown; translations?: { fa?: unknown } }
+            const s = (item ?? {}) as { text?: unknown; position?: unknown; isFeatured?: unknown; translations?: { fa?: unknown } }
             return {
                 en: typeof s.text === "string" ? s.text : "",
                 fa: typeof s.translations?.fa === "string" ? s.translations.fa : "",
+                isFeatured: s.isFeatured === true,
                 position: typeof s.position === "number" ? s.position : index,
             }
         })
         .sort((a, b) => a.position - b.position)
-        .map(({ en, fa }) => ({ en, fa }))
+        .map(({ en, fa, isFeatured }) => ({ en, fa, isFeatured }))
 
     if (!sentences.some((s) => s.en.trim() || s.fa.trim())) return { error: "متن جمله‌ها خالی است" }
     return { sentences }
