@@ -143,6 +143,14 @@ export function ProgressProvider({ children }) {
     const getWordStat = useCallback((id) => storeRef.current.get('word', id), []);
     const getPhraseStat = useCallback((id) => storeRef.current.get('phrase', id), []);
 
+    // امتیاز فعلی عبارت، با احتساب مقداری که هنوز در صف ذخیره است
+    const getPhraseScore = useCallback((id, field) => {
+        const stored = storeRef.current.get('phrase', id)?.[field];
+        const queued = queueRef.current.peek('phrase', id, field);
+        if (queued == null) return stored;
+        return stored == null ? queued : Math.max(stored, queued);
+    }, []);
+
     /**
      * تنها مسیر تغییر پیشرفت: ذخیره محلی + ثبت در صف ارسال + زمان‌بندی sync
      * changes: [{ type: 'word'|'phrase', id, sourceId?, update(old, now) => stat }]
@@ -503,6 +511,7 @@ export function ProgressProvider({ children }) {
                 getSeen,
                 getWordStat,
                 getPhraseStat,
+                getPhraseScore,
                 setEntry,
                 addToBox1,
                 resetToBox1,

@@ -13,6 +13,11 @@ export default function useAttempts(key, saved) {
 
     const get = useCallback((k) => (data.current[k] ??= { errors: 0, hints: 0, ms: 0 }), []);
 
+    // شروع تلاش تازه برای موردی که الان فعال نیست
+    const reset = useCallback((k) => {
+        delete data.current[k];
+    }, []);
+
     const elapsed = useCallback(
         (k) => {
             const a = active.current;
@@ -44,5 +49,5 @@ export default function useAttempts(key, saved) {
         };
     }, [key, get]);
 
-    return useMemo(() => ({ data: data.current, get, elapsed }), [get, elapsed]);
+    return useMemo(() => ({ data: data.current, get, reset, elapsed }), [get, reset, elapsed]);
 }

@@ -5,8 +5,10 @@ import RoundIconButton from '@/components/RoundIconButton';
 import SwipeCards from '@/components/learn/SwipeCards';
 import useSegmentPlayer from '@/hooks/useSegmentPlayer';
 import { shuffle } from '@/leitner';
-import { useProgress } from '@/context/ProgressContext';
-import { PHRASE_TEST, scoreOf } from '@/lib/score';
+import useAttempts from '@/hooks/useAttempts';
+import ScoreBadge from '@/components/ScoreBadge';
+import { PHRASE_TEST, phraseListeningScore } from '@/lib/score';
+import usePhraseScores from './usePhraseScores';
 import {autoAdvanceDelay, normalizeWord, ordinalFa, splitWords} from '@/lib/sentenceQuiz';
 import { colors } from '@/theme';
 import LockableScrollView from './LockableScrollView';
@@ -36,6 +38,7 @@ function makeItem(sentence) {
  * - ترتیب جمله‌ها تصادفی است و به تعداد جمله‌ها کارت داریم (بدون صفحه پایانی)
  * - کشیدن به چپ = بعدی، کشیدن به راست = قبلی
  * - با رفتن به کارت دیگر وضعیت کارت پاک می‌شود (برگشتن به کارت حل‌شده، دوباره آماده پاسخ است)
+ * - امتیاز (q1): خطا، راهنما و زمان تا حل‌شدن کارت جمع می‌شوند و با رفت‌وبرگشت صفر نمی‌شوند
  * - پخش خودکار با ورود به هر کارت، دکمه پخش/توقف (نگه‌داشتن = آهسته) و دکمه راهنما (نمایش جمله)
  */
 export default function SentenceListeningModule({ sentences }) {
@@ -48,13 +51,14 @@ export default function SentenceListeningModule({ sentences }) {
     const cards = useRef(null);
     const scrollRef = useRef(null);
     const timer = useRef(null);
-    const missed = useRef(new Set()); // جمله‌هایی که اشتباه/راهنما داشته‌اند
-    const { saveScore } = useProgress();
+    const solved = useRef(new Set()); // id جمله‌های حل‌شده
+    const { scores, recordScore } = usePhraseScores(sentences, PHRASE_TEST.listening);
 
     const { playing, play, stop } = useSegmentPlayer();
 
     const total = items.length;
     const current = items[index];
+    const attempts = useAttempts(current && status !== 'correct' ? current.id : null);
 
     // پخش خودکار بازه مدیا ۳۶۰ میلی‌ثانیه پس از ورود به هر کارت
     useEffect(() => {
@@ -71,21 +75,29 @@ export default function SentenceListeningModule({ sentences }) {
         setPlaced([]);
         setStatus('idle');
         setHintVisible(false);
-        missed.current.delete(items[i].id); // برگشت به کارت = تلاش تازه
+        const { id } = items[i];
+        if (solved.current.delete(id)) attempts.reset(id); // برگشت به کارت حل‌شده = تلاش تازه
         setIndex(i);
-    }, [items]);
+    }, [items, attempts]);
 
     const handlePlacedChange = useCallback(
         (next) => {
+            if (status === 'correct') return;
             setPlaced(next);
             if (next.length !== current.words.length) return;
 
             const ok = next.every((id, i) => normalizeWord(current.words[Number(id)]) === normalizeWord(current.words[i]));
-            const score = scoreOf(ok, missed.current.has(current.id));
-            saveScore('phrase_stat', current.sourceId, current.phraseId, PHRASE_TEST.listening, score);
-            if (!ok) missed.current.add(current.id);
+            const attempt = attempts.get(current.id);
 
             if (ok) {
+                recordScore(current, phraseListeningScore({
+                    errors: attempt.errors,
+                    hints: attempt.hints,
+                    ms: attempts.elapsed(current.id),
+                    wordCount: current.words.length,
+                    durationMs: current.durationMs,
+                }));
+                solved.current.add(current.id);
                 setStatus('correct');
                 setHintVisible(false);
                 play(current);
@@ -93,6 +105,7 @@ export default function SentenceListeningModule({ sentences }) {
                     timer.current = setTimeout(() => cards.current?.goTo(index + 1), autoAdvanceDelay(current.durationMs));
                 }
             } else {
+                attempt.errors += 1;
                 setStatus('wrong');
                 timer.current = setTimeout(() => {
                     timer.current = null;
@@ -100,7 +113,7 @@ export default function SentenceListeningModule({ sentences }) {
                 }, WRONG_FLASH_MS);
             }
         },
-        [current, index, total, play, saveScore]
+        [status, current, index, total, play, attempts, recordScore]
     );
 
     const handlePlay = useCallback((rate) => play(current, { rate }), [play, current]);
@@ -108,9 +121,9 @@ export default function SentenceListeningModule({ sentences }) {
     // هنگام درگ، اسکرول عمودی صفحه قفل می‌شود
     const handleGrab = useCallback((grabbed) => scrollRef.current?.setLocked(grabbed), []);
     const toggleHint = useCallback(() => {
-        missed.current.add(current.id);
-        setHintVisible(v => !v);
-    }, [current]);
+        if (!hintVisible) attempts.get(current.id).hints += 1; // فقط نمایش، نه مخفی‌کردن
+        setHintVisible(!hintVisible);
+    }, [current, hintVisible, attempts]);
 
     if (total === 0) return null;
 
@@ -123,6 +136,7 @@ export default function SentenceListeningModule({ sentences }) {
                 showsVerticalScrollIndicator={false}
             >
                 <SwipeCards ref={cards} count={total} dotCount={total} index={index} onChange={go} nextDir={1}>
+                    <ScoreBadge score={scores[current.phraseId]} />
                     <Text style={styles.question}>
                         {current.sentenceCount > 1 ? (
                             <>

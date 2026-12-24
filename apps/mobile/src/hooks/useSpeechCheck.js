@@ -19,6 +19,7 @@ const NO_RESULT_HINT_MS = 1500;
  * timeoutMs  مدت انتظار برای شنیدن صدا
  * match(alts) => boolean   آیا یکی از حدس‌ها قابل‌قبول است؟
  * onCorrect(alts) / onWrong(alts)
+ * onSpeechStart()  اختیاری؛ شروع صحبت کاربر (ممکن است بیش از یک‌بار صدا زده شود)
  *
  * خروجی: { listening, ready, heard, note, supported, toggle, stop, reset }
  */
@@ -29,6 +30,7 @@ export default function useSpeechCheck({
                                            match,
                                            onCorrect,
                                            onWrong,
+                                           onSpeechStart,
                                        }) {
     const [listening, setListening] = useState(false); // درخواست شروع داده شد
     const [ready, setReady] = useState(false); // میکروفون واقعاً شروع به ضبط کرده
@@ -44,7 +46,7 @@ export default function useSpeechCheck({
 
     // آخرین مقدارها برای هندلرهای رویداد (بدون ساخت دوباره‌ی listener)
     const latest = useRef({});
-    latest.current = { target, enabled, timeoutMs, match, onCorrect, onWrong };
+    latest.current = { target, enabled, timeoutMs, match, onCorrect, onWrong, onSpeechStart };
 
     const clearTimers = useCallback(() => {
         clearTimeout(listenTimer.current);
@@ -80,6 +82,10 @@ export default function useSpeechCheck({
         [abort, clearTimers]
     );
 
+    const notifySpeechStart = () => {
+        if (latest.current.enabled && !handled.current) latest.current.onSpeechStart?.();
+    };
+
     // ---------- رویدادهای تشخیص گفتار ----------
     useSpeechRecognitionEvent('start', () => setListening(true));
 
@@ -93,6 +99,7 @@ export default function useSpeechCheck({
     });
 
     useSpeechRecognitionEvent('speechstart', () => {
+        notifySpeechStart();
         clearTimeout(hintTimer.current);
         setNote('');
     });
@@ -135,6 +142,7 @@ export default function useSpeechCheck({
     useSpeechRecognitionEvent('result', (e) => {
         const alts = (e.results ?? []).map((r) => r.transcript).filter(Boolean);
         if (alts.length === 0) return;
+        notifySpeechStart(); // برای گوشی‌هایی که speechstart نمی‌فرستند
         lastAlts.current = alts;
         clearTimeout(hintTimer.current);
         setHeard(alts[0]);

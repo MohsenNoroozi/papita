@@ -64,5 +64,26 @@ export function speakScore({ errors, hints, delayMs = 0 }) {
     return clampScore(100 - errors * 20 - (hints > 0 ? 35 : 0) - speakDelayPenalty(delayMs));
 }
 
-// آزمون‌های جمله: غلط = ۰ ، درست بعد از اشتباه/راهنما = ۵۰ ، درست در بار اول = ۱۰۰
-export const scoreOf = (correct, missed = false) => (!correct ? 0 : missed ? 50 : 100);
+// ---------- آزمون‌های عبارت ----------
+function listeningTimePenalty(ratio) {
+    return Math.max(0, Math.min(20, (ratio - 1) * 10));
+}
+
+// hints = تعداد دفعات نمایش جمله
+export function phraseListeningScore({ errors, hints, ms, wordCount, durationMs }) {
+    // زمان تلفظ جمله از زمان مجاز چیدمان جدا می‌شود.
+    const ratio = (Math.max(0, ms - durationMs) / 1000) / (wordCount * 0.5);
+    return clampScore(
+        100 - byCount(SCRAMBLE_ERRORS, errors) - byCount(SCRAMBLE_HINTS, hints) - listeningTimePenalty(ratio)
+    );
+}
+
+// زیر ۳ ثانیه: ۰ | ۳ تا ۶ ثانیه: ۵ | بیشتر از ۶ ثانیه: ۱۰
+function phraseDelayPenalty(delayMs) {
+    return Math.max(0, Math.min(10, ((delayMs - 3000) / 3000) * 10));
+}
+
+// errors = تلاش‌های ناموفق ثبت‌شده، delayMs = از نمایش کارت تا اولین شروع صحبت
+export function phraseSpeakingScore({ errors, hints, delayMs = 0 }) {
+    return clampScore(100 - errors * 20 - (hints > 0 ? 35 : 0) - phraseDelayPenalty(delayMs));
+}

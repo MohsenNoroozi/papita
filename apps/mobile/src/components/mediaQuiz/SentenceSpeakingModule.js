@@ -7,8 +7,10 @@ import SwipeCards from '@/components/learn/SwipeCards';
 import useSegmentPlayer from '@/hooks/useSegmentPlayer';
 import useSpeechCheck from '@/hooks/useSpeechCheck';
 import { shuffle } from '@/leitner';
-import { useProgress } from '@/context/ProgressContext';
-import { PHRASE_TEST, scoreOf } from '@/lib/score';
+import useAttempts from '@/hooks/useAttempts';
+import ScoreBadge from '@/components/ScoreBadge';
+import { PHRASE_TEST, phraseSpeakingScore } from '@/lib/score';
+import usePhraseScores from './usePhraseScores';
 import {
     SPEECH_PASS_SCORE,
     autoAdvanceDelay,
@@ -73,6 +75,7 @@ const AnswerBox = memo(function AnswerBox({ status, sentence, hintVisible, heard
  * - کشیدن به چپ = بعدی، کشیدن به راست = قبلی
  * - راهنما و پخش بعد از جواب درست، بازه مدیای عبارت جمله را پخش می‌کنند
  * - وضعیت هر کارت با رفتن به کارت دیگر پاک می‌شود؛ برگشتن به کارتی که قبلاً درست گفته‌ای، دوباره آماده پاسخ است
+ * - امتیاز (q2): تلاش ناموفق، راهنما و تأخیر تا حل‌شدن کارت می‌مانند و با رفت‌وبرگشت صفر نمی‌شوند
  */
 export default function SentenceSpeakingModule({ sentences }) {
     const [items] = useState(() => shuffle(sentences));
@@ -85,8 +88,8 @@ export default function SentenceSpeakingModule({ sentences }) {
     const advanceTimer = useRef(null);
     const hintTimer = useRef(null);
     const alive = useRef(true);
-    const missed = useRef(new Set()); // جمله‌هایی که اشتباه/راهنما داشته‌اند
-    const { saveScore } = useProgress();
+    const solved = useRef(new Set()); // id جمله‌های حل‌شده
+    const { scores, recordScore } = usePhraseScores(sentences, PHRASE_TEST.speaking);
 
     const { play, stop } = useSegmentPlayer();
 
@@ -94,17 +97,13 @@ export default function SentenceSpeakingModule({ sentences }) {
     const current = items[index];
     const words = useMemo(() => splitWords(current?.en), [current]);
     const answered = status === 'correct';
+    const attempts = useAttempts(current && !answered ? current.id : null);
 
     const match = useCallback((alts) => evaluateSpeech(words, alts).score >= SPEECH_PASS_SCORE, [words]);
 
-    const record = (correct) => {
-        const score = scoreOf(correct, missed.current.has(current.id));
-        saveScore('phrase_stat', current.sourceId, current.phraseId, PHRASE_TEST.speaking, score);
-        if (!correct) missed.current.add(current.id);
-    };
-
     const handleCorrect = () => {
-        record(true);
+        recordScore(current, phraseSpeakingScore(attempts.get(current.id)));
+        solved.current.add(current.id);
         setStatus('correct');
         play(current);
         if (index < total - 1) {
@@ -113,8 +112,13 @@ export default function SentenceSpeakingModule({ sentences }) {
     };
 
     const handleWrong = () => {
-        record(false);
+        attempts.get(current.id).errors += 1;
         setStatus('wrong');
+    };
+
+    // تأخیر شروع صحبت: فقط اولین بارِ هر کارت
+    const handleSpeechStart = () => {
+        attempts.get(current.id).delayMs ??= attempts.elapsed(current.id);
     };
 
     const speech = useSpeechCheck({
@@ -124,6 +128,7 @@ export default function SentenceSpeakingModule({ sentences }) {
         match,
         onCorrect: handleCorrect,
         onWrong: handleWrong,
+        onSpeechStart: handleSpeechStart,
     });
 
     useEffect(
@@ -143,7 +148,8 @@ export default function SentenceSpeakingModule({ sentences }) {
         stop();
         setStatus('idle');
         setHintVisible(false);
-        missed.current.delete(items[i].id); // برگشت به کارت = تلاش تازه
+        const { id } = items[i];
+        if (solved.current.delete(id)) attempts.reset(id); // برگشت به کارت حل‌شده = تلاش تازه
         setIndex(i);
     };
 
@@ -154,7 +160,7 @@ export default function SentenceSpeakingModule({ sentences }) {
         speech.reset();      // متن شنیده‌شده قبلی پاک شود تا راهنما دیده شود
         setStatus('idle');
         setHintVisible(true);
-        missed.current.add(current.id);
+        attempts.get(current.id).hints += 1;
         play(current, {
             onEnd: () => {
                 if (!alive.current) return;
@@ -177,6 +183,7 @@ export default function SentenceSpeakingModule({ sentences }) {
         <View style={styles.flex}>
             <ScrollView style={styles.flex} contentContainerStyle={styles.root} showsVerticalScrollIndicator={false}>
                 <SwipeCards ref={cards} count={total} dotCount={total} index={index} onChange={go} nextDir={1}>
+                    <ScoreBadge score={scores[current.phraseId]} />
                     <Text style={styles.question}>به انگلیسی بگو (مطابق متن)</Text>
 
                     <View style={styles.faBox}>
