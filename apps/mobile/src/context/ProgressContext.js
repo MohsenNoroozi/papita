@@ -23,6 +23,7 @@ import { startEntry } from '@/leitner';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SYNC_DELAY_MS = 3000; // چند ثانیه بعد از آخرین تغییر، به سرور فرستاده می‌شود
+const VIEWS_FLUSH_MS = 5000; // مشاهده‌ها دسته‌ای و حداکثر هر ۵ ثانیه ذخیره می‌شوند
 const WORD_SCORES = ['q1', 'q2', 'q3', 'q4'];
 const PHRASE_SCORES = ['q1', 'q2'];
 const Ctx = createContext(null);
@@ -91,6 +92,13 @@ export function ProgressProvider({ children }) {
     const flushRef = useRef(null);
     const queueRef = useRef(null);
     queueRef.current ??= createScoreQueue((items) => flushRef.current(items));
+    // صف جدا برای مشاهده‌ها: حین پخش مدیا، نه ذخیره‌ی پشت‌سرهم داریم و نه درخواست شبکه
+    const viewQueueRef = useRef(null);
+    viewQueueRef.current ??= createScoreQueue(
+        (items) => flushRef.current(items, { sync: false }),
+        VIEWS_FLUSH_MS,
+        false
+    );
 
     const persist = useCallback(() => {
         const entries = JSON.parse(JSON.stringify(storeRef.current.flush()));
@@ -132,9 +140,11 @@ export function ProgressProvider({ children }) {
         })();
         // هنگام خروج از حساب صف دور ریخته می‌شود تا بعد از wipeLocal چیزی نوشته نشود
         const queue = queueRef.current;
+        const viewQueue = viewQueueRef.current;
         return () => {
             clearTimeout(timer.current);
             queue.clear();
+            viewQueue.clear();
         };
     }, []);
 
@@ -155,9 +165,10 @@ export function ProgressProvider({ children }) {
      * تنها مسیر تغییر پیشرفت: ذخیره محلی + ثبت در صف ارسال + زمان‌بندی sync
      * changes: [{ type: 'word'|'phrase', id, sourceId?, update(old, now) => stat }]
      * u همیشه همین‌جا به زمان فعلی تغییر می‌کند
+     * sync=false: فقط ذخیره محلی؛ ارسال با sync بعدی (تغییر دیگر، رفتن به پس‌زمینه یا اجرای بعدی)
      */
     const commit = useCallback(
-        (changes) => {
+        (changes, { sync = true } = {}) => {
             if (changes.length === 0) return;
             const now = Date.now();
             const store = storeRef.current;
@@ -193,8 +204,10 @@ export function ProgressProvider({ children }) {
             if (scoresChanged) setWordScoreVersion((v) => v + 1);
             const saved = persist();
             saveOutbox(outboxRef.current);
-            clearTimeout(timer.current);
-            timer.current = setTimeout(() => syncNowRef.current?.(), SYNC_DELAY_MS);
+            if (sync) {
+                clearTimeout(timer.current);
+                timer.current = setTimeout(() => syncNowRef.current?.(), SYNC_DELAY_MS);
+            }
             return saved;
         },
         [persist]
@@ -250,7 +263,7 @@ export function ProgressProvider({ children }) {
     );
 
     // نوشتن صف: فقط مقدارهای بیشتر از مقدار ذخیره‌شده، همه در یک بار ذخیره
-    flushRef.current = (items) => {
+    flushRef.current = (items, options) => {
         if (!readyRef.current) return false;
         const changes = new Map();
         for (const { type, sourceId, id, field, value } of items) {
@@ -266,7 +279,8 @@ export function ProgressProvider({ children }) {
                 id,
                 sourceId,
                 update: (old) => ({ ...(type === 'phrase' ? { views: 0 } : null), ...old, ...fields }),
-            }))
+            })),
+            options
         );
         return true;
     };
@@ -274,7 +288,7 @@ export function ProgressProvider({ children }) {
     /**
      * ثبت امتیاز (غیرهم‌زمان، با debounce). فقط اگر از مقدار قبلی بیشتر باشد ذخیره می‌شود.
      * statType: 'word_stat' | 'phrase_stat'
-     * field: 'q1'..'q4' (۰ تا ۱۰۰) یا 'views' (تعداد کل)
+     * field: 'q1'..'q4' (۰ تا ۱۰۰)
      */
     const saveScore = useCallback((statType, sourceId, id, field, score) => {
         if (id == null || !Number.isFinite(score)) return;
@@ -283,7 +297,7 @@ export function ProgressProvider({ children }) {
             sourceId,
             id,
             field,
-            value: field === 'views' ? score : clampScore(score),
+            value: clampScore(score),
         });
     }, []);
 
@@ -304,16 +318,15 @@ export function ProgressProvider({ children }) {
         return storeRef.current.get('word', id)?.[field];
     }, [commit]);
 
-    const recordPhraseView = useCallback(
-        (phraseId, sourceId) => {
-            const current =
-                queueRef.current.peek('phrase', phraseId, 'views') ??
-                storeRef.current.get('phrase', phraseId)?.views ??
-                0;
-            saveScore('phrase_stat', sourceId, phraseId, 'views', current + 1);
-        },
-        [saveScore]
-    );
+    // views = تعداد کل؛ مقدار null/ثبت‌نشده صفر حساب می‌شود. فقط در حافظه، بدون I/O و رندر
+    const recordPhraseView = useCallback((phraseId, sourceId) => {
+        if (phraseId == null) return;
+        const current =
+            viewQueueRef.current.peek('phrase', phraseId, 'views') ??
+            storeRef.current.get('phrase', phraseId)?.views ??
+            0;
+        viewQueueRef.current.push({ type: 'phrase', sourceId, id: phraseId, field: 'views', value: current + 1 });
+    }, []);
 
     // بعد از آماده‌شدن کاتالوگ: واژه‌هایی که منبعشان معلوم نبود به منبع خودشان منتقل می‌شوند
     const registerWordSources = useCallback(
@@ -362,6 +375,7 @@ export function ProgressProvider({ children }) {
     const reset = useCallback(() => {
         const store = storeRef.current;
         queueRef.current.clear();
+        viewQueueRef.current.clear();
         seenRef.current = {};
         setSeen({});
         clearSeen();
@@ -480,6 +494,7 @@ export function ProgressProvider({ children }) {
     // اگر sync در جریان باشد همان را برمی‌گرداند. خروجی: true = موفق
     const syncNow = useCallback(() => {
         queueRef.current.flush(); // امتیازهای در صف هم همراه همین sync بروند
+        viewQueueRef.current.flush();
         if (!syncing.current) {
             syncing.current = doSync().finally(() => {
                 syncing.current = null;

@@ -2,8 +2,10 @@
  * صف امتیازها با debounce.
  * push فقط یک مقدار را در Map می‌گذارد (بدون I/O و بدون رندر)؛ برای هر فیلد بیشترین مقدار می‌ماند.
  * onFlush(items) => false یعنی هنوز آماده نیستیم؛ موارد در صف می‌مانند.
+ * resetOnPush=true: هر push تایمر را از نو شروع می‌کند (debounce).
+ * resetOnPush=false: تایمر از اولین push حساب می‌شود؛ حتی با push پیوسته هر delay یک‌بار ذخیره می‌شود.
  */
-export function createScoreQueue(onFlush, delay = 500) {
+export function createScoreQueue(onFlush, delay = 500, resetOnPush = true) {
     const items = new Map(); // 'type:id:field' → { type, sourceId, id, field, value }
     let timer = null;
 
@@ -13,8 +15,8 @@ export function createScoreQueue(onFlush, delay = 500) {
     };
 
     const schedule = () => {
-        cancel();
-        timer = setTimeout(flush, delay);
+        if (resetOnPush) cancel();
+        timer ??= setTimeout(flush, delay);
     };
 
     function flush() {
