@@ -21,20 +21,26 @@ export const levelLabel = (n) => LEVEL_LABELS[n - 1] ?? '—';
 
 // کلمه برای سطح کاربر «جدید و مرتبط» است؟ فقط کلمات هم‌سطح یا سخت‌تر.
 // کلمه یا کاربر بدون سطح: همیشه بله
-export function isForLevel(word, userLevel) {
-    if (word.level == null || userLevel == null) return true;
-    return word.level >= userLevel;
+export function effectiveLevel(word, getWordStat) {
+    return getWordStat?.(word.id)?.personal_level ?? word.level;
+}
+
+export function isForLevel(word, userLevel, getWordStat) {
+    const level = effectiveLevel(word, getWordStat);
+    if (level == null || userLevel == null) return true;
+    return level >= userLevel;
 }
 
 // مرتبط برای آمار و نمایش: کلمه‌ای که در جعبه است همیشه مرتبط حساب می‌شود (حتی اگر زیر سطح باشد)
-export function isRelevant(word, progress, userLevel) {
-    return !!progress[word.id] || isForLevel(word, userLevel);
+export function isRelevant(word, progress, userLevel, getWordStat) {
+    return !!progress[word.id] || isForLevel(word, userLevel, getWordStat);
 }
 
 // ۰ = هم‌سطح کاربر، ۱ = یک پله سخت‌تر، ...
-export function levelDistance(word, userLevel) {
-    if (word.level == null || userLevel == null) return 0;
-    return Math.max(0, word.level - userLevel);
+export function levelDistance(word, userLevel, getWordStat) {
+    const level = effectiveLevel(word, getWordStat);
+    if (level == null || userLevel == null) return 0;
+    return Math.max(0, level - userLevel);
 }
 
 // زمان سررسید: ابتدای روزِ n روز بعد
@@ -80,16 +86,22 @@ export function shuffle(arr) {
 // انتخاب دسته یادگیری (غیرتصادفی): فقط کلمات بیرون از جعبه و مناسب سطح کاربر.
 // ترتیب: ۱) هم‌سطح کاربر اول، بعد سخت‌تر  ۲) کمتر دیده‌شده‌ها  ۳) id
 // seen: { [wordId]: { n: تعداد دفعات دیده‌شدن، at: آخرین زمان } }
-export function pickDeck(words, progress, seen, size = DECK_SIZE, userLevel) {
+export function pickDeck(words, progress, seen, size = DECK_SIZE, userLevel, getWordStat) {
     return words
-        .filter((w) => !progress[w.id] && isForLevel(w, userLevel))
+        .filter((w) => !progress[w.id])
+        .map((word) => {
+            const level = effectiveLevel(word, getWordStat);
+            return { word, level, distance: level == null || userLevel == null ? 0 : Math.max(0, level - userLevel) };
+        })
+        .filter(({ level }) => level == null || userLevel == null || level >= userLevel)
         .sort(
             (a, b) =>
-                levelDistance(a, userLevel) - levelDistance(b, userLevel) ||
-                (seen[a.id]?.n ?? 0) - (seen[b.id]?.n ?? 0) ||
-                a.id - b.id
+                a.distance - b.distance ||
+                (seen[a.word.id]?.n ?? 0) - (seen[b.word.id]?.n ?? 0) ||
+                a.word.id - b.word.id
         )
-        .slice(0, size);
+        .slice(0, size)
+        .map(({ word }) => word);
 }
 
 // انتخاب دسته مرور: کلمات سررسیدشده؛ اول عقب‌افتاده‌ترین‌ها، بعد id.
@@ -103,16 +115,16 @@ export function pickDueDeck(words, progress, size = DECK_SIZE, exclude, now = Da
 }
 
 // انتخاب دسته یادگیری از بین همه منابع: سطح ← تنوع منبع (round-robin) ← کمتر دیده‌شده ← ترتیب منبع
-export function pickMixedDeck(sources, getWordsOfSource, progress, seen, size = DECK_SIZE, userLevel) {
+export function pickMixedDeck(sources, getWordsOfSource, progress, seen, size = DECK_SIZE, userLevel, getWordStat) {
     const cands = [];
     sources.forEach((s, si) => {
         const rankByDist = {};
         getWordsOfSource(s.id)
-            .filter((w) => !progress[w.id] && isForLevel(w, userLevel))
+            .filter((w) => !progress[w.id] && isForLevel(w, userLevel, getWordStat))
             .map((w) => ({
                 w,
                 si,
-                dist: levelDistance(w, userLevel),
+                dist: levelDistance(w, userLevel, getWordStat),
                 n: seen[w.id]?.n ?? 0,
                 pos: w._pos ?? w.id,
             }))
@@ -147,14 +159,14 @@ export function getDueWords(words, progress, now = Date.now()) {
 }
 
 // شمارش کلمات هر جعبه. «جدید» = بیرون از جعبه و مناسب سطح کاربر
-export function countBoxes(words, progress, userLevel) {
+export function countBoxes(words, progress, userLevel, getWordStat) {
     const counts = Array(INTERVALS_DAYS.length).fill(0);
     let mastered = 0;
     let fresh = 0;
     for (const w of words) {
         const e = progress[w.id];
         if (!e) {
-            if (isForLevel(w, userLevel)) fresh += 1;
+            if (isForLevel(w, userLevel, getWordStat)) fresh += 1;
         } else if (e.box === MASTERED) mastered += 1;
         else counts[e.box - 1] += 1;
     }
@@ -162,11 +174,11 @@ export function countBoxes(words, progress, userLevel) {
 }
 
 // کلمات یک جعبه (key از همان کلیدهای بالا؛ از رشته هم پشتیبانی می‌شود)
-export function wordsInBox(words, progress, key, userLevel) {
+export function wordsInBox(words, progress, key, userLevel, getWordStat) {
     const k = key === BOX_NEW || key === BOX_MASTERED ? key : Number(key);
     return words.filter((w) => {
         const e = progress[w.id];
-        if (k === BOX_NEW) return !e && isForLevel(w, userLevel);
+        if (k === BOX_NEW) return !e && isForLevel(w, userLevel, getWordStat);
         if (!e) return false;
         if (k === BOX_MASTERED) return e.box === MASTERED;
         return e.box === k;

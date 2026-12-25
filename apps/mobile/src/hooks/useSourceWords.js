@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
 import { isForLevel } from '@/leitner';
 import { getReviewStatus, startOfDay } from '@/lib/reviewStatus';
+import { sourceWordLevel } from '@/lib/sourceWordLevel';
 
-export default function useSourceWords(words, progress, level) {
+export default function useSourceWords(words, progress, level, personalLevels) {
     return useMemo(() => {
         const now = Date.now();
         const today = startOfDay(now);
@@ -14,13 +15,14 @@ export default function useSourceWords(words, progress, level) {
 
         for (const w of words) {
             const entry = progress[w.id];
+            const wordLevel = sourceWordLevel(w, personalLevels);
             const status = getReviewStatus(entry, now, today);
-            const learnable = !entry && isForLevel(w, level);
+            const learnable = !entry && isForLevel({ level: wordLevel }, level);
             const row = {
                 id: w.id,
                 en: w.en,
                 fa: w.fa,
-                level: w.level,
+                level: wordLevel,
                 box: entry?.box,
                 status,
                 learnable,
@@ -33,5 +35,5 @@ export default function useSourceWords(words, progress, level) {
 
         // کلمات بدون جعبه اول؛ ترتیب منبع حفظ می‌شود
         return { items: fresh.concat(boxed), byId, dueCount, learnableCount };
-    }, [words, progress, level]);
+    }, [words, progress, level, personalLevels]);
 }

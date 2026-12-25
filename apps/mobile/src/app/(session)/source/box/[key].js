@@ -26,7 +26,7 @@ export default function BoxScreen() {
     const router = useRouter();
     const { key } = useLocalSearchParams();
     const { words: all } = useCatalog();
-    const { progress } = useProgress();
+    const { progress, getWordStat, wordLevelVersion } = useProgress();
     const { level } = useSettings();
     const barInset = useBarInset();
     const { refreshing, refreshAll } = useRefresh();
@@ -44,10 +44,10 @@ export default function BoxScreen() {
     );
 
     const list = useMemo(() => {
-        const l = wordsInBox(all, progress, key, level);
+        const l = wordsInBox(all, progress, key, level, getWordStat);
         // جعبه‌ها: زودتر سررسید شونده اول؛ بقیه: ترتیب id
         return l.sort((a, b) => (progress[a.id]?.due ?? 0) - (progress[b.id]?.due ?? 0) || a.id - b.id);
-    }, [all, progress, key, level]);
+    }, [all, progress, key, level, getWordStat, wordLevelVersion]);
 
     return (
         <SafeAreaView style={styles.screen} edges={['top']}>

@@ -13,7 +13,7 @@ export const STATUS_OPTIONS = [
     {key: 'later', label: 'مرور در آینده'},
     {key: 'mastered', label: 'در حافظه من'},
 ];
-export const LEVEL_OPTIONS = LEVELS.map((l) => ({key: l, label: levelLabel(l)}));
+export const LEVEL_OPTIONS = [{key: 0, label: 'زیر A1'}, ...LEVELS.map((l) => ({key: l, label: levelLabel(l)}))];
 
 // گروه دکمه‌های انتخاب‌شونده؛ هر گزینه مستقل روشن/خاموش می‌شود
 function ChipGroup({options, selected, onToggle}) {

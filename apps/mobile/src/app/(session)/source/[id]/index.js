@@ -23,6 +23,7 @@ import CollapsingHeader from '@/components/CollapsingHeader';
 import MediaRow from '@/components/media/MediaRow';
 import WordRow from '@/components/WordRow';
 import { wordWeightedScore } from '@/lib/score';
+import { matchesSelectedLevel } from '@/lib/sourceWordLevel';
 import { colors } from '@/theme';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -44,7 +45,7 @@ export default function SourceScreen() {
     const source = getSource(sourceId);
     const words = useMemo(() => getWordsOfSource(sourceId), [getWordsOfSource, sourceId]);
 
-    const { progress, ready, getWordStat, wordScoreVersion, markMastered, resetToBox1 } = useProgress();
+    const { progress, ready, getWordStat, wordScoreVersion, personalLevels, setPersonalLevel, markMastered } = useProgress();
     const wordScores = useMemo(() => {
         if (!ready) return new Map();
         return new Map(words.map(({ id: wordId }) => [wordId, wordWeightedScore(getWordStat(wordId))]));
@@ -58,7 +59,7 @@ export default function SourceScreen() {
 
     const header = useCollapsingHeader(2);
     const sel = useSelection();
-    const { items: sourceItems, byId, dueCount, learnableCount } = useSourceWords(words, progress, level);
+    const { items: sourceItems, byId, dueCount, learnableCount } = useSourceWords(words, progress, level, personalLevels);
     const items = useMemo(() => [...sourceItems].sort((a, b) => Number(a.id) - Number(b.id)), [sourceItems]);
 
     // سطح فعلی کاربر و تمام سطح‌های بالاتر به طور پیش‌فرض انتخاب هستند.
@@ -66,19 +67,26 @@ export default function SourceScreen() {
     const [query, setQuery] = useState('');
     const [statusFilter, setStatusFilter] = useState(() => new Set(DEFAULT_STATUSES));
     const [levelFilterOverride, setLevelFilterOverride] = useState(null);
-    const levelFilter = levelFilterOverride ?? new Set(LEVEL_OPTIONS.map(({ key }) => key).filter((key) => level == null || key >= level));
+    const levelFilter = useMemo(
+        () => levelFilterOverride ?? new Set(LEVEL_OPTIONS.map(({ key }) => key).filter((key) => level == null || key >= level)),
+        [levelFilterOverride, level]
+    );
 
     const filteredItems = useMemo(() => {
         const q = query.trim().toLowerCase();
         return items.filter((r) => {
             if (statusFilter.size && !statusFilter.has(statusKeyOf(r.status))) return false;
-            if (levelFilter.size && r.level != null && !levelFilter.has(r.level)) return false;
+            if (!matchesSelectedLevel(r.level, levelFilter)) return false;
             if (q && !r.en.toLowerCase().includes(q) && !r.fa.includes(q)) return false;
             return true;
         });
     }, [items, query, statusFilter, levelFilter]);
-    const removeOnKnown = statusFilter.size > 0 && !statusFilter.has('mastered');
-    const removeOnUnknown = statusFilter.size > 0 && !statusFilter.has('later');
+    const onSwipeRight = useCallback((wordId) => {
+        setPersonalLevel(wordId, Math.max(0, level - 1), sourceId);
+    }, [setPersonalLevel, level, sourceId]);
+    const onSwipeLeft = useCallback((wordId) => {
+        setPersonalLevel(wordId, level, sourceId);
+    }, [setPersonalLevel, level, sourceId]);
 
     // توضیح فیلترهای فعال برای حالت «کلمه‌ای پیدا نشد»
     const filterSummary = useMemo(() => {
@@ -173,16 +181,14 @@ export default function SourceScreen() {
                 fa={item.fa}
                 box={item.box}
                 status={item.status}
-                onMarkKnown={markMastered}
-                onMarkUnknown={resetToBox1}
-                removeOnKnown={removeOnKnown}
-                removeOnUnknown={removeOnUnknown}
+                onSwipeRight={ready ? onSwipeRight : undefined}
+                onSwipeLeft={ready ? onSwipeLeft : undefined}
                 selected={selected.has(item.id)}
                 selecting={selecting}
                 onToggle={toggle}
             />
         ),
-        [selected, selecting, toggle, markMastered, resetToBox1, removeOnKnown, removeOnUnknown, wordScores]
+        [selected, selecting, toggle, ready, onSwipeRight, onSwipeLeft, wordScores]
     );
 
     const onSelectTab = useCallback(

@@ -30,6 +30,15 @@ const Ctx = createContext(null);
 
 const outboxKey = (type, id) => `${type === 'word' ? 'w' : 'p'}:${id}`;
 const inBox = (stat) => stat?.box != null;
+// Keep a reactive index of personal levels for list filters.
+function updatePersonalLevels(previous, changes) {
+    const next = { ...previous };
+    for (const [id, level] of changes) {
+        if (level == null) delete next[id];
+        else next[id] = level;
+    }
+    return next;
+}
 const pickScores = (from, names) =>
     Object.fromEntries(names.filter((n) => from?.[n] != null).map((n) => [n, from[n]]));
 // واژه بیرون از جعبه: box/due ندارد ولی امتیازهایش می‌ماند
@@ -77,6 +86,8 @@ export function ProgressProvider({ children }) {
     const [seen, setSeen] = useState({});
     const [ready, setReady] = useState(false);
     const [wordScoreVersion, setWordScoreVersion] = useState(0);
+    const [wordLevelVersion, setWordLevelVersion] = useState(0);
+    const [personalLevels, setPersonalLevels] = useState({});
 
     const storeRef = useRef(createProgressStore());
     const viewRef = useRef({});
@@ -122,6 +133,9 @@ export function ProgressProvider({ children }) {
             ]);
             const store = createProgressStore(sources);
             storeRef.current = store;
+            setPersonalLevels(updatePersonalLevels({}, store.ids('word').map((id) => [
+                id, store.get('word', id)?.personal_level,
+            ])));
             outboxRef.current = sy.outbox;
             sinceRef.current = sy.since;
             indexRef.current = index;
@@ -175,17 +189,23 @@ export function ProgressProvider({ children }) {
             let view = viewRef.current;
             let boxChanged = false;
             let scoresChanged = false;
+            let levelsChanged = false;
+            const levelChanges = [];
 
-            for (const { type, id, sourceId, update } of changes) {
+            for (const { type, id, sourceId, moveToSource, update } of changes) {
                 const old = store.get(type, id);
                 const stat = { ...update(old ?? {}, now), u: now };
                 let sid = sourceId;
                 if (type === 'word') {
                     const current = store.sourceOf('word', id);
                     // واژه فقط یک وضعیت دارد: اگر از قبل منبعی دارد همان‌جا می‌ماند
-                    sid = current || sourceId || indexRef.current.get(Number(id)) || UNKNOWN_SOURCE;
+                    sid = (moveToSource && sourceId) || current || sourceId || indexRef.current.get(Number(id)) || UNKNOWN_SOURCE;
                 }
                 store.set(type, id, stat, sid);
+                if (type === 'word' && old?.personal_level !== stat.personal_level) {
+                    levelsChanged = true;
+                    levelChanges.push([id, stat.personal_level]);
+                }
                 if (type === 'word' && WORD_SCORES.some((field) => old?.[field] !== stat[field])) {
                     scoresChanged = true;
                 }
@@ -202,6 +222,10 @@ export function ProgressProvider({ children }) {
             // ثبت امتیاز/مشاهده چیزی را روی صفحه عوض نمی‌کند، پس رندر اضافه نداریم
             if (boxChanged) setProgress(view);
             if (scoresChanged) setWordScoreVersion((v) => v + 1);
+            if (levelsChanged) {
+                setPersonalLevels((previous) => updatePersonalLevels(previous, levelChanges));
+                setWordLevelVersion((v) => v + 1);
+            }
             const saved = persist();
             saveOutbox(outboxRef.current);
             if (sync) {
@@ -222,6 +246,15 @@ export function ProgressProvider({ children }) {
         (id, entry) => commitWords([id], (old) => ({ ...old, ...entry })),
         [commitWords]
     );
+
+    const setPersonalLevel = useCallback((id, level, sourceId) => {
+        if (!readyRef.current || !Number.isInteger(level) || level < 0 || level > 6) return;
+        if (storeRef.current.get('word', id)?.personal_level === level) return;
+        return commit([{
+            type: 'word', id, sourceId, moveToSource: true,
+            update: (old) => ({ ...old, personal_level: level }),
+        }]);
+    }, [commit]);
 
     // واژه‌هایی که کاربر می‌داند مستقیماً یادگرفته‌شده ثبت می‌شوند.
     const markMastered = useCallback(
@@ -380,7 +413,9 @@ export function ProgressProvider({ children }) {
         setSeen({});
         clearSeen();
         commit([
-            ...store.ids('word').map((id) => ({ type: 'word', id, update: () => ({}) })),
+            ...store.ids('word').map((id) => ({ type: 'word', id, update: (old) => (
+                'personal_level' in old ? { personal_level: old.personal_level } : {}
+            ) })),
             ...store.ids('phrase').map((id) => ({
                 type: 'phrase',
                 id,
@@ -413,6 +448,7 @@ export function ProgressProvider({ children }) {
                     box: stat.box ?? null,
                     due: stat.due ?? null,
                     deleted: !inBox(stat),
+                    ...('personal_level' in stat ? { personal_level: stat.personal_level } : {}),
                     ...scores(WORD_SCORES),
                 });
             } else {
@@ -427,6 +463,8 @@ export function ProgressProvider({ children }) {
         const store = storeRef.current;
         let view = viewRef.current;
         let scoresChanged = false;
+        let levelsChanged = false;
+        const levelChanges = [];
 
         for (const c of wordChanges) {
             const local = store.get('word', c.wordId);
@@ -434,10 +472,15 @@ export function ProgressProvider({ children }) {
             const stat = {
                 ...(c.deleted ? {} : { box: c.box, due: c.due }),
                 ...pickScores(c, WORD_SCORES),
+                ...('personal_level' in c ? { personal_level: c.personal_level } : {}),
                 u: c.u,
             };
             const sid = c.sourceId || store.sourceOf('word', c.wordId) || indexRef.current.get(c.wordId);
             store.set('word', c.wordId, stat, sid || UNKNOWN_SOURCE);
+            if (local?.personal_level !== stat.personal_level) {
+                levelsChanged = true;
+                levelChanges.push([c.wordId, stat.personal_level]);
+            }
             if (WORD_SCORES.some((field) => local?.[field] !== stat[field])) scoresChanged = true;
 
             if (!inBox(local) && !inBox(stat)) continue;
@@ -461,6 +504,10 @@ export function ProgressProvider({ children }) {
             setProgress(view);
         }
         if (scoresChanged) setWordScoreVersion((v) => v + 1);
+        if (levelsChanged) {
+            setPersonalLevels((previous) => updatePersonalLevels(previous, levelChanges));
+            setWordLevelVersion((v) => v + 1);
+        }
         persist();
     };
 
@@ -522,6 +569,9 @@ export function ProgressProvider({ children }) {
                 seen,
                 ready,
                 wordScoreVersion,
+                wordLevelVersion,
+                personalLevels,
+                setPersonalLevel,
                 getProgress,
                 getSeen,
                 getWordStat,

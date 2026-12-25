@@ -37,7 +37,7 @@ export default function Home() {
     const {refreshing, refreshAll} = useRefresh();
     const {level} = useSettings();
     const {profile} = useProfile();
-    const {ready, progress, reset, shiftDays, syncNow} = useProgress();
+    const {ready, progress, reset, shiftDays, syncNow, getWordStat, wordLevelVersion} = useProgress();
     const printStorage = () => inspectStorage();
     const confirmAction = (title, message, action) => Alert.alert(title, message, [
         {text: 'انصراف', style: 'cancel'},
@@ -63,13 +63,13 @@ export default function Home() {
     );
 
     const stats = useMemo(() => {
-        const boxes = countBoxes(words, progress, level);
+        const boxes = countBoxes(words, progress, level, getWordStat);
         return {
             due: getDueWords(words, progress).length, // مرور: بدون فیلتر سطح
             fresh: boxes.fresh,
             boxes,
         };
-    }, [words, progress, level]);
+    }, [words, progress, level, getWordStat, wordLevelVersion]);
 
     const collectionRows = useMemo(() => {
         const allRows = sources.map((source) => ({source}));

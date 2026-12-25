@@ -15,7 +15,7 @@ export default function Learn() {
     const sourceId = Number(id);
 
     const { sources, getSource, getWordsOfSource } = useCatalog();
-    const { getProgress, getSeen, markSeen } = useProgress();
+    const { getProgress, getSeen, markSeen, getWordStat, wordLevelVersion } = useProgress();
     const { level, deckSize } = useSettings();
 
     const selectedIds = useMemo(() => {
@@ -30,10 +30,10 @@ export default function Learn() {
     const words = useMemo(() => {
         if (selectedIds) return sourceWords.filter((word) => selectedIds.has(word.id));
         return isMixed
-            ? pickMixedDeck(sources, getWordsOfSource, getProgress(), getSeen(), deckSize, level)
-            : pickDeck(sourceWords, getProgress(), getSeen(), deckSize, level);
+            ? pickMixedDeck(sources, getWordsOfSource, getProgress(), getSeen(), deckSize, level, getWordStat)
+            : pickDeck(sourceWords, getProgress(), getSeen(), deckSize, level, getWordStat);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isMixed, selectedIds, sourceWords, sources, getWordsOfSource, deckSize, level]);
+    }, [isMixed, selectedIds, sourceWords, sources, getWordsOfSource, deckSize, level, getWordStat, wordLevelVersion]);
 
     // با خروج از صفحه، کلمات این دسته «دیده‌شده» ثبت می‌شوند تا دسته بعدی سراغ کلمات دیگر برود
     useEffect(
