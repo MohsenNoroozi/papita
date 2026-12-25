@@ -7,7 +7,7 @@ import { colors } from '@/theme';
 // فقط با تغییر propهای خودش دوباره رندر می‌شود
 const DOUBLE_PRESS_MS = 300;
 
-const PhraseItem = React.memo(function PhraseItem({ index, en, fa, isInstruction, active, showEn, showFa, onPress, onDoublePress, devViews }) {
+const PhraseItem = React.memo(function PhraseItem({ index, en, fa, isInstruction, active, showEn, showFa, onPress, onDoublePress, devStats }) {
     const lastPressAt = useRef(0);
     const press = useCallback(() => {
         const now = Date.now();
@@ -45,9 +45,13 @@ const PhraseItem = React.memo(function PhraseItem({ index, en, fa, isInstruction
                 accessibilityRole="button"
                 style={[styles.box, isInstruction && styles.instructionBox, active && styles.active]}
             >
-                {__DEV__ && devViews != null && (
-                    <View style={styles.devBadge}>
-                        <Text style={styles.devBadgeText}>{`views: ${devViews}`}</Text>
+                {__DEV__ && devStats != null && (
+                    <View style={styles.devBadges}>
+                        {['views', 'q1', 'q2'].map((field) => (
+                            <View key={field} style={styles.devBadge}>
+                                <Text style={styles.devBadgeText}>{`${field}: ${devStats[field] ?? '—'}`}</Text>
+                            </View>
+                        ))}
                     </View>
                 )}
                 <Text style={[styles.en, isInstruction && styles.instructionEn, !enRevealed && styles.blur]}>{en}</Text>
@@ -60,6 +64,7 @@ const PhraseItem = React.memo(function PhraseItem({ index, en, fa, isInstruction
 export default PhraseItem;
 
 const styles = StyleSheet.create({
+    devBadges: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, alignSelf: 'flex-start' },
     devBadge: { alignSelf: 'flex-start', borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2, backgroundColor: colors.primarySoft },
     devBadgeText: { fontSize: 11, color: colors.primary, fontWeight: '700' },
     row: { flexDirection: 'row', alignItems: 'center', gap: 2 },

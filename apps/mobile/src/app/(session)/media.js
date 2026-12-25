@@ -72,7 +72,7 @@ export default function MediaScreen() {
     });
     const { activeIndex, playAt, togglePlayAt } = session;
 
-    const [devPhraseViews, setDevPhraseViews] = useState({});
+    const [devPhraseStats, setDevPhraseStats] = useState({});
     useEffect(() => {
         if (!__DEV__ || media?.source_id == null) return undefined;
         let cancelled = false;
@@ -80,11 +80,9 @@ export default function MediaScreen() {
             try {
                 const raw = await AsyncStorage.getItem(`${PROGRESS_PREFIX}${media.source_id}`);
                 const stats = raw ? JSON.parse(raw)?.phrase_stat ?? {} : {};
-                if (!cancelled) setDevPhraseViews(Object.fromEntries(
-                    Object.entries(stats).map(([phraseId, stat]) => [phraseId, stat?.views ?? 0])
-                ));
+                if (!cancelled) setDevPhraseStats(stats);
             } catch {
-                if (!cancelled) setDevPhraseViews({});
+                if (!cancelled) setDevPhraseStats({});
             }
         };
         readViews();
@@ -210,7 +208,11 @@ export default function MediaScreen() {
                 en={item.en}
                 fa={item.fa}
                 isInstruction={item.isInstruction}
-                devViews={__DEV__ && !item.isInstruction ? (devPhraseViews[item.id] ?? 0) : undefined}
+                devStats={__DEV__ && !item.isInstruction ? {
+                    views: devPhraseStats[item.id]?.views ?? 0,
+                    q1: devPhraseStats[item.id]?.q1 ?? null,
+                    q2: devPhraseStats[item.id]?.q2 ?? null,
+                } : undefined}
                 active={index === activeIndex}
                 showEn={mediaShowEn}
                 showFa={mediaShowFa}
@@ -218,7 +220,7 @@ export default function MediaScreen() {
                 onDoublePress={onDoublePhrase}
             />
         ),
-        [activeIndex, mediaShowEn, mediaShowFa, onPhrase, onDoublePhrase, devPhraseViews]
+        [activeIndex, mediaShowEn, mediaShowFa, onPhrase, onDoublePhrase, devPhraseStats]
     );
 
     // ---------- حالت‌های بارگذاری / خطا ----------
