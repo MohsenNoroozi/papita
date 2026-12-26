@@ -180,7 +180,6 @@ export function mediaScore({ words, wordIds, phrases, userLevel, getWordStat, ge
  * words: همه کلمات منبع | mediaPhrases: [عبارت‌های مدیای ۱, عبارت‌های مدیای ۲, ...]
  */
 export function sourceScore({ words, mediaPhrases, userLevel, getWordStat, getPhraseStat }) {
-    console.log('execute sourceScore, words.length: ', words.length)
     return contentScore(
         phrasesAverage(mediaPhrases, getPhraseStat),
         wordsAverage(words, userLevel, getWordStat)

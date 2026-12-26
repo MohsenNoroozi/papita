@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import {
@@ -176,7 +176,12 @@ export function ProgressProvider({ children }) {
 
     const getProgress = useCallback(() => viewRef.current, []);
     const getSeen = useCallback(() => seenRef.current, []);
-    const getWordStat = useCallback((id) => storeRef.current.get('word', id), []);
+    // store قابل‌تغییر است؛ هویت این getterها با تغییر داده عوض می‌شود تا هر memo (دستی یا React Compiler)
+    // که به آن‌ها وابسته است دوباره حساب شود. version باید داخل خود memo استفاده شود، وگرنه Compiler حذفش می‌کند.
+    const getWordStat = useMemo(
+        () => Object.assign((id) => storeRef.current.get('word', id), { version: wordLevelVersion }),
+        [wordLevelVersion] // تغییر personal_level
+    );
     const getPhraseStat = useCallback((id) => storeRef.current.get('phrase', id), []);
 
     // امتیاز فعلی عبارت، با احتساب مقداری که هنوز در صف ذخیره است

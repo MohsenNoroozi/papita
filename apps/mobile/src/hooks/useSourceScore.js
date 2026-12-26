@@ -9,11 +9,8 @@ import { sourceScore } from '@/lib/score';
 // امتیاز زنده یک منبع؛ null = هنوز آماده نیست
 export default function useSourceScore(sourceId) {
     const { getWordsOfSource, getMediaOfSource } = useCatalog();
-    const { ready, personalLevels, getWordStat, getPhraseStat, subscribeStats, getStatsVersion } = useProgress();
+    const { ready, getWordStat, getPhraseStat, subscribeStats, getStatsVersion } = useProgress();
     const { level } = useSettings();
-    // با هر تغییر word_stat / phrase_stat عوض می‌شود
-    const statsVersion = useSyncExternalStore(subscribeStats, getStatsVersion);
-
     const words = getWordsOfSource(sourceId);
     const media = getMediaOfSource(sourceId);
     const [loaded, setLoaded] = useState(null); // { media, mediaPhrases }
@@ -31,19 +28,27 @@ export default function useSourceScore(sourceId) {
         }, [media])
     );
 
-    return useMemo(() => {
-        if (!ready || !loaded || loaded.media !== media) return null;
+    // آمار در یک store قابل‌تغییر است، پس امتیاز باید snapshot خود useSyncExternalStore باشد؛
+    // useMemo با وابستگی «فقط نسخه» را React Compiler حذف می‌کند و امتیاز کهنه می‌ماند.
+    const getScore = useMemo(() => {
+        let version;
+        let score = null;
+        return () => {
+            if (!ready || !loaded || loaded.media !== media) return null;
+            // فقط وقتی آمار تغییر کرده باشد دوباره حساب می‌شود
+            if (version !== getStatsVersion()) {
+                version = getStatsVersion();
+                score = sourceScore({
+                    words,
+                    mediaPhrases: loaded.mediaPhrases,
+                    userLevel: level,
+                    getWordStat,
+                    getPhraseStat,
+                });
+            }
+            return score;
+        };
+    }, [ready, loaded, media, words, level, getWordStat, getPhraseStat, getStatsVersion]);
 
-        console.log('--------------------sourceScore: ', words.length, '-------------------------')
-        const s = sourceScore({
-            words,
-            mediaPhrases: loaded.mediaPhrases,
-            userLevel: level,
-            getWordStat,
-            getPhraseStat,
-        });
-        console.log('s:', s)
-
-        return s;
-    }, [ready, loaded, media, words, level, personalLevels, getWordStat, getPhraseStat, statsVersion]);
+    return useSyncExternalStore(subscribeStats, getScore);
 }
