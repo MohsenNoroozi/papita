@@ -23,6 +23,7 @@ import CollapsingHeader from '@/components/CollapsingHeader';
 import MediaRow from '@/components/media/MediaRow';
 import WordRow from '@/components/WordRow';
 import { wordWeightedScore } from '@/lib/score';
+import SourceScoreBadge from '@/components/SourceScoreBadge';
 import { matchesSelectedLevel } from '@/lib/sourceWordLevel';
 import { colors } from '@/theme';
 import { Ionicons } from '@expo/vector-icons';
@@ -210,6 +211,7 @@ export default function SourceScreen() {
         [setDeckSize]
     );
     const barSpace = useFloatingBarSpace(false);
+    const scoreBadge = useMemo(() => <SourceScoreBadge sourceId={sourceId} />, [sourceId]);
 
     if (!source) {
         return (
@@ -341,6 +343,7 @@ export default function SourceScreen() {
             <CollapsingHeader
                 header={header}
                 title={source.title}
+                titleAccessory={scoreBadge}
                 imageUrl={source.imageUrl}
                 tabs={tabs}
                 tab={tab}

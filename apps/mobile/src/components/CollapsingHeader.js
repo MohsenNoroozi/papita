@@ -18,7 +18,7 @@ const GRAY = '#D9DCE3'; // بالای gradient
 const WHITE = '#FFFFFF';
 
 const CollapsingHeader = React.memo(
-    function CollapsingHeader({header, title, imageUrl, tabs, tab, onSelectTab, onBack}) {
+    function CollapsingHeader({header, title, titleAccessory, imageUrl, tabs, tab, onSelectTab, onBack}) {
         const {insets, width, titleH} = header;
         return (
             <>
@@ -46,7 +46,7 @@ const CollapsingHeader = React.memo(
                         </Animated.View>
                     </Animated.View>
 
-                     {/*گرادینت: بالا شفاف، پایین سفید مات؛ با اسکرول محو نمی‌شود تا لبه پایین همیشه سفید باشد */}
+                    {/*گرادینت: بالا شفاف، پایین سفید مات؛ با اسکرول محو نمی‌شود تا لبه پایین همیشه سفید باشد */}
                     {/*<LinearGradient*/}
                     {/*    colors={['rgba(255,255,255,0)', 'rgba(255,255,255,1)']}*/}
                     {/*    locations={[0.5, 0.9]}*/}
@@ -79,6 +79,7 @@ const CollapsingHeader = React.memo(
                     ]}
                 >
                     <Text style={styles.titleText} numberOfLines={1}>{title}</Text>
+                    {titleAccessory}
                 </Animated.View>
 
                 {/* دکمه بازگشت (سمت راست هدر)؛ فلش به راست است چون جهت برنامه راست‌به‌چپ است */}
@@ -116,8 +117,10 @@ const styles = StyleSheet.create({
         position: 'absolute',
         top: 0,
         left: 0,
-        justifyContent: 'center',
-        alignItems: 'flex-start',
+        flexDirection: 'row',
+        justifyContent: 'flex-start',
+        alignItems: 'center',
+        gap: 8,
         transformOrigin: 'right center',
         color: 'rgba(17,24,39,0.03)',
         backgroundColor: colors.card,
@@ -126,6 +129,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: 16
     },
     titleText: {
+        flexShrink: 1, // عنوان بلند کوتاه می‌شود تا badge جا شود
         fontSize: 20,
         fontWeight: '800',
         color: colors.text,

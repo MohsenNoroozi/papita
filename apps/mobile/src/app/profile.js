@@ -25,11 +25,11 @@ export default function ProfileScreen() {
     const router = useRouter();
     const { signOut } = useAuth();
     const { profile, email, updateProfile, uploadAvatar } = useProfile();
-    const { syncNow, pendingCount, progress } = useProgress();
+    const { syncNow, pendingCount, progress, getWordStat } = useProgress();
     const { words } = useCatalog();
     const { level, setLevel } = useSettings();
     const { refreshing, refreshAll } = useRefresh();
-    const boxStats = countBoxes(words, progress, level);
+    const boxStats = countBoxes(words, progress, level, getWordStat);
 
     const [name, setName] = useState(profile?.fullname ?? '');
     const [savingName, setSavingName] = useState(false);

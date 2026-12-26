@@ -61,6 +61,11 @@ export async function loadLocal(id) {
     return toLocal(rec);
 }
 
+// فقط عبارت‌های ذخیره‌شده (بدون بررسی فایل‌ها)؛ برای محاسبه امتیاز
+export async function loadLocalPhrases(id) {
+    return (await readRecord(id))?.phrases ?? [];
+}
+
 // Download a thumbnail without downloading the media file. Source bundles use
 // this so their video covers remain available while the device is offline.
 export async function cacheMediaThumbnail(id, thumbnailUrl) {

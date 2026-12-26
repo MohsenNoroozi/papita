@@ -102,6 +102,18 @@ export function ProgressProvider({ children }) {
     const persistenceRef = useRef(Promise.resolve(true));
     const flushRef = useRef(null);
     const queueRef = useRef(null);
+    // اشتراک تغییرات آمار: فقط مشترک‌ها (مثل badge امتیاز) رندر می‌شوند، نه همه مصرف‌کننده‌های context
+    const statsVersion = useRef(0);
+    const statsListeners = useRef(new Set());
+    const notifyStats = useCallback(() => {
+        statsVersion.current += 1;
+        statsListeners.current.forEach((listener) => listener());
+    }, []);
+    const subscribeStats = useCallback((listener) => {
+        statsListeners.current.add(listener);
+        return () => statsListeners.current.delete(listener);
+    }, []);
+    const getStatsVersion = useCallback(() => statsVersion.current, []);
     queueRef.current ??= createScoreQueue((items) => flushRef.current(items));
     // صف جدا برای مشاهده‌ها: حین پخش مدیا، نه ذخیره‌ی پشت‌سرهم داریم و نه درخواست شبکه
     const viewQueueRef = useRef(null);
@@ -226,6 +238,7 @@ export function ProgressProvider({ children }) {
                 setPersonalLevels((previous) => updatePersonalLevels(previous, levelChanges));
                 setWordLevelVersion((v) => v + 1);
             }
+            notifyStats();
             const saved = persist();
             saveOutbox(outboxRef.current);
             if (sync) {
@@ -234,7 +247,7 @@ export function ProgressProvider({ children }) {
             }
             return saved;
         },
-        [persist]
+        [persist, notifyStats]
     );
 
     const commitWords = useCallback(
@@ -414,8 +427,8 @@ export function ProgressProvider({ children }) {
         clearSeen();
         commit([
             ...store.ids('word').map((id) => ({ type: 'word', id, update: (old) => (
-                'personal_level' in old ? { personal_level: old.personal_level } : {}
-            ) })),
+                    'personal_level' in old ? { personal_level: old.personal_level } : {}
+                ) })),
             ...store.ids('phrase').map((id) => ({
                 type: 'phrase',
                 id,
@@ -508,6 +521,7 @@ export function ProgressProvider({ children }) {
             setPersonalLevels((previous) => updatePersonalLevels(previous, levelChanges));
             setWordLevelVersion((v) => v + 1);
         }
+        if (wordChanges.length || phraseChanges.length) notifyStats();
         persist();
     };
 
@@ -576,6 +590,8 @@ export function ProgressProvider({ children }) {
                 getSeen,
                 getWordStat,
                 getPhraseStat,
+                subscribeStats,
+                getStatsVersion,
                 getPhraseScore,
                 setEntry,
                 addToBox1,
