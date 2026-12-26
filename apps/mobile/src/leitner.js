@@ -83,23 +83,13 @@ export function shuffle(arr) {
     return a;
 }
 
-// انتخاب دسته یادگیری (غیرتصادفی): فقط کلمات بیرون از جعبه و مناسب سطح کاربر.
-// ترتیب: ۱) هم‌سطح کاربر اول، بعد سخت‌تر  ۲) کمتر دیده‌شده‌ها  ۳) id
-// seen: { [wordId]: { n: تعداد دفعات دیده‌شدن، at: آخرین زمان } }
-export function pickDeck(words, progress, seen, size = DECK_SIZE, userLevel, getWordStat) {
+// انتخاب دسته یادگیری یک منبع (غیرتصادفی): فقط کلمات بیرون از جعبه و مناسب سطح کاربر.
+// ترتیب: ۱) امتیاز کمتر  ۲) id
+export function pickDeck(words, progress, getScore, size = DECK_SIZE, userLevel, getWordStat) {
     return words
-        .filter((w) => !progress[w.id])
-        .map((word) => {
-            const level = effectiveLevel(word, getWordStat);
-            return { word, level, distance: level == null || userLevel == null ? 0 : Math.max(0, level - userLevel) };
-        })
-        .filter(({ level }) => level == null || userLevel == null || level >= userLevel)
-        .sort(
-            (a, b) =>
-                a.distance - b.distance ||
-                (seen[a.word.id]?.n ?? 0) - (seen[b.word.id]?.n ?? 0) ||
-                a.word.id - b.word.id
-        )
+        .filter((w) => !progress[w.id] && isForLevel(w, userLevel, getWordStat))
+        .map((word) => ({ word, score: getScore(word.id) })) // هر امتیاز فقط یک بار حساب می‌شود
+        .sort((a, b) => a.score - b.score || a.word.id - b.word.id)
         .slice(0, size)
         .map(({ word }) => word);
 }

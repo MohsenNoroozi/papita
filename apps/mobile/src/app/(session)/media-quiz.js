@@ -10,7 +10,12 @@ import FloatingTabs from '@/components/FloatingTabs';
 import SentenceListeningModule from '@/components/mediaQuiz/SentenceListeningModule';
 import SentenceSpeakingModule from '@/components/mediaQuiz/SentenceSpeakingModule';
 import useFeaturedSentences from '@/hooks/useFeaturedSentences';
+import { useProgress } from '@/context/ProgressContext';
+import { PHRASE_TEST } from '@/lib/score';
+import { sortForQuiz } from '@/lib/sentenceQuiz';
 import { colors } from '@/theme';
+
+const QUIZ_SIZE = 12;
 
 const TABS = [
     { key: 'listening', label: 'تشخیص جمله', icon: 'headset-outline' },
@@ -27,14 +32,15 @@ export default function MediaQuizScreen() {
         : undefined;
     const { status, sentences, reload } = useFeaturedSentences({ mediaId: singleMediaId, sourceId });
     const [tab, setTab] = useState(0);
+    const { getPhraseStat, getPhraseScore } = useProgress();
 
-    // هر آزمون نمونه تصادفی خودش را از جمله‌های ویژه می‌گیرد؛ تلفظ ترجمه فارسی لازم دارد.
-    const listeningSentences = useMemo(() => selectRandomSentences(sentences), [sentences]);
-    const speakingSentences = useMemo(
-        () => selectRandomSentences(sentences.filter((sentence) => sentence.fa)),
-        [sentences]
-    );
-    const list = tab === 0 ? listeningSentences : speakingSentences;
+    // ترتیب هنگام بارگذاری و هر تغییر تب حساب می‌شود و حین آزمون ثابت می‌ماند؛ تلفظ ترجمه فارسی لازم دارد.
+    const list = useMemo(() => {
+        const listening = tab === 0;
+        const pool = listening ? sentences : sentences.filter((sentence) => sentence.fa);
+        const field = listening ? PHRASE_TEST.listening : PHRASE_TEST.speaking;
+        return sortForQuiz(pool, field, { getPhraseStat, getPhraseScore }).slice(0, QUIZ_SIZE);
+    }, [sentences, tab, getPhraseStat, getPhraseScore]);
 
     let body;
     if (status === 'loading') {
@@ -73,12 +79,3 @@ const styles = StyleSheet.create({
     sub: { fontSize: 13, color: colors.sub, textAlign: 'center' },
     btn: { alignSelf: 'stretch' },
 });
-
-function selectRandomSentences(sentences) {
-    const shuffled = [...sentences];
-    for (let index = shuffled.length - 1; index > 0; index -= 1) {
-        const randomIndex = Math.floor(Math.random() * (index + 1));
-        [shuffled[index], shuffled[randomIndex]] = [shuffled[randomIndex], shuffled[index]];
-    }
-    return shuffled.slice(0, 12);
-}

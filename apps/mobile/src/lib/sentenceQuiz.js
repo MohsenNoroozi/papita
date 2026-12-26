@@ -1,4 +1,5 @@
-// منطق مشترک آزمون جمله‌ها: مقایسه گفتار با جمله هدف + زمان‌بندی‌ها
+// منطق مشترک آزمون جمله‌ها: ترتیب جمله‌ها + مقایسه گفتار با جمله هدف + زمان‌بندی‌ها
+import { phraseScore } from '@/lib/score';
 
 // حداقل شباهت (۰ تا ۱) برای قبول‌شدن تلفظ جمله
 export const SPEECH_PASS_SCORE = 0.85;
@@ -92,6 +93,33 @@ export function evaluateSpeech(targetWords, alternatives) {
     return best;
 }
 
+
+// ---------- ترتیب آزمون ----------
+/**
+ * ترتیب: ۱) امتیاز عبارت در همین آزمون (field = 'q1' | 'q2') ۲) امتیاز کلی عبارت ۳) تعداد کلمات عبارت
+ * همه صعودی؛ در تساوی کامل، ترتیب مدیا حفظ می‌شود.
+ * getPhraseScore امتیاز در صف ذخیره را هم حساب می‌کند.
+ */
+export function sortForQuiz(sentences, field, { getPhraseStat, getPhraseScore }) {
+    return sentences
+        .map((sentence) => {
+            const id = sentence.phraseId;
+            const q1 = getPhraseScore(id, 'q1');
+            const q2 = getPhraseScore(id, 'q2');
+            return {
+                sentence,
+                test: (field === 'q1' ? q1 : q2) ?? 0,
+                total: phraseScore({ ...getPhraseStat(id), q1, q2 }),
+            };
+        })
+        .sort(
+            (a, b) =>
+                a.test - b.test ||
+                a.total - b.total ||
+                a.sentence.phraseWordCount - b.sentence.phraseWordCount
+        )
+        .map(({ sentence }) => sentence);
+}
 
 // ---------- زمان‌بندی ----------
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));

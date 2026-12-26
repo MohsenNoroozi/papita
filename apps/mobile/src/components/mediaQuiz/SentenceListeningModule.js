@@ -35,14 +35,14 @@ function makeItem(sentence) {
  * قدم «تمرین شنیداری»: بازه مدیای مربوط به جمله پخش می‌شود و کاربر کلمه‌های نامرتب را با کشیدن و رها کردن مرتب می‌کند
  *
  * sentences: [{ id, en, durationMs, mediaUrl, startMs, endMs, sentenceNumber, sentenceCount }]
- * - ترتیب جمله‌ها تصادفی است و به تعداد جمله‌ها کارت داریم (بدون صفحه پایانی)
+ * - ترتیب جمله‌ها همان ترتیب ورودی است و به تعداد جمله‌ها کارت داریم (بدون صفحه پایانی)
  * - کشیدن به چپ = بعدی، کشیدن به راست = قبلی
  * - با رفتن به کارت دیگر وضعیت کارت پاک می‌شود (برگشتن به کارت حل‌شده، دوباره آماده پاسخ است)
  * - امتیاز (q1): خطا، راهنما و زمان تا حل‌شدن کارت جمع می‌شوند و با رفت‌وبرگشت صفر نمی‌شوند
  * - پخش خودکار با ورود به هر کارت، دکمه پخش/توقف (نگه‌داشتن = آهسته) و دکمه راهنما (نمایش جمله)
  */
 export default function SentenceListeningModule({ sentences }) {
-    const [items] = useState(() => shuffle(sentences).map(makeItem));
+    const [items] = useState(() => sentences.map(makeItem));
     const [index, setIndex] = useState(0);
     const [placed, setPlaced] = useState([]);
     const [status, setStatus] = useState('idle'); // idle | correct | wrong

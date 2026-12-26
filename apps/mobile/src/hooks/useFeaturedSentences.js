@@ -1,6 +1,7 @@
 import {useCallback, useEffect, useMemo, useState} from 'react';
 import {useCatalog} from '@/context/CatalogContext';
 import {downloadMedia, loadLocal} from '@/lib/mediaStore';
+import {splitWords} from '@/lib/sentenceQuiz';
 
 // جمله‌های داخل phrase.content.sentences که دستور/توضیح نیستند.
 // هر جمله بازه پخش عبارت خودش (mediaUrl, startMs, endMs) و جایگاهش در عبارت را دارد.
@@ -18,6 +19,7 @@ const toSentences = (record) => {
         const all = (phrase.sentences ?? []).filter(s => s.text);
         const durationMs = phrase.endMs - phrase.startMs;
         const length = all.length;
+        const phraseWordCount = splitWords(all.map((s) => s.text).join(' ')).length;
         all.forEach((sentence, i) => {
             if (sentence.isFeatured !== true && hasFeatured) return;
             out.push({
@@ -25,6 +27,7 @@ const toSentences = (record) => {
                 en: sentence.text,
                 fa: sentence.translations?.fa ?? '',
                 phraseId: phrase.id,
+                phraseWordCount,
                 sourceId: media.source_id,
                 mediaUrl: url,
                 startMs: phrase.startMs,

@@ -5,6 +5,7 @@ import { useCatalog } from '@/context/CatalogContext';
 import { useProgress } from '@/context/ProgressContext';
 import { useSettings } from '@/context/SettingsContext';
 import { pickDeck, pickMixedDeck } from '@/leitner';
+import { wordScore } from '@/lib/score';
 import LearnSession from '@/components/learn/LearnSession';
 
 // مسیر: /(session)/learn  (ترکیبی از همه منابع)  یا  /(session)/learn?id=14  (یک منبع)
@@ -31,7 +32,7 @@ export default function Learn() {
         if (selectedIds) return sourceWords.filter((word) => selectedIds.has(word.id));
         return isMixed
             ? pickMixedDeck(sources, getWordsOfSource, getProgress(), getSeen(), deckSize, level, getWordStat)
-            : pickDeck(sourceWords, getProgress(), getSeen(), deckSize, level, getWordStat);
+            : pickDeck(sourceWords, getProgress(), (wordId) => wordScore(getWordStat(wordId)), deckSize, level, getWordStat);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isMixed, selectedIds, sourceWords, sources, getWordsOfSource, deckSize, level, getWordStat, wordLevelVersion]);
 

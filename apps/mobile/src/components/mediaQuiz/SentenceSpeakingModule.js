@@ -1,12 +1,10 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Text from '@/components/AppText';
-// import Button from '@/components/Button';
 import RoundIconButton from '@/components/RoundIconButton';
 import SwipeCards from '@/components/learn/SwipeCards';
 import useSegmentPlayer from '@/hooks/useSegmentPlayer';
 import useSpeechCheck from '@/hooks/useSpeechCheck';
-import { shuffle } from '@/leitner';
 import useAttempts from '@/hooks/useAttempts';
 import ScoreBadge from '@/components/ScoreBadge';
 import { PHRASE_TEST, phraseSpeakingScore } from '@/lib/score';
@@ -71,14 +69,14 @@ const AnswerBox = memo(function AnswerBox({ status, sentence, hintVisible, heard
  * قدم «تلفظ جمله»: جمله فارسی را می‌بیند و جمله انگلیسی را با صدا می‌گوید
  *
  * sentences: [{ id, en, fa, durationMs, mediaUrl, startMs, endMs, sentenceNumber, sentenceCount }]
- * - ترتیب جمله‌ها تصادفی است و به تعداد جمله‌ها کارت داریم (بدون صفحه پایانی)
+ * - ترتیب جمله‌ها همان ترتیب ورودی است و به تعداد جمله‌ها کارت داریم (بدون صفحه پایانی)
  * - کشیدن به چپ = بعدی، کشیدن به راست = قبلی
  * - راهنما و پخش بعد از جواب درست، بازه مدیای عبارت جمله را پخش می‌کنند
  * - وضعیت هر کارت با رفتن به کارت دیگر پاک می‌شود؛ برگشتن به کارتی که قبلاً درست گفته‌ای، دوباره آماده پاسخ است
  * - امتیاز (q2): تلاش ناموفق، راهنما و تأخیر تا حل‌شدن کارت می‌مانند و با رفت‌وبرگشت صفر نمی‌شوند
  */
 export default function SentenceSpeakingModule({ sentences }) {
-    const [items] = useState(() => shuffle(sentences));
+    const [items] = useState(() => sentences);
     const [index, setIndex] = useState(0);
     const [status, setStatus] = useState('idle'); // idle | correct | wrong
     const [hintVisible, setHintVisible] = useState(false);

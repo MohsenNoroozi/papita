@@ -84,7 +84,7 @@ function listeningTimePenalty(ratio) {
 // hints = تعداد دفعات نمایش جمله
 export function phraseListeningScore({ errors, hints, ms, wordCount, durationMs }) {
     // زمان تلفظ جمله از زمان مجاز چیدمان جدا می‌شود.
-    const ratio = (Math.max(0, ms - durationMs) / 1000) / (wordCount * 0.5);
+    const ratio = ((Math.max(0, ms - durationMs) / 1000) * 1.5) / (wordCount * 0.8);
     return clampScore(
         100 - byCount(SCRAMBLE_ERRORS, errors) - byCount(SCRAMBLE_HINTS, hints) - listeningTimePenalty(ratio)
     );
